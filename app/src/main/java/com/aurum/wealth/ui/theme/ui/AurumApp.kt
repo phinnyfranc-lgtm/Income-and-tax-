@@ -1,0 +1,69 @@
+package com.aurum.wealth.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.aurum.wealth.ui.theme.Gold
+import com.aurum.wealth.ui.theme.Ink
+import com.aurum.wealth.ui.theme.Ivory
+
+private val tabs = listOf("Home", "Flow", "Plan", "Portfolio", "Vault")
+
+@Composable
+fun AurumApp() {
+    var selected by remember { mutableIntStateOf(0) }
+    Scaffold(
+        containerColor = Ink.Base,
+        bottomBar = { TabBar(selected) { selected = it } }
+    ) { inner ->
+        Box(Modifier.padding(inner).fillMaxSize()) {
+            if (selected == 0) HomeScreen() else Placeholder(tabs[selected])
+        }
+    }
+}
+
+@Composable
+private fun Placeholder(name: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text("$name arrives in a later stage.", style = MaterialTheme.typography.bodyMedium, color = Ivory.Tertiary)
+    }
+}
+
+@Composable
+private fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.background(Ink.Base)) {
+        HorizontalDivider(color = Ink.Hairline, thickness = 0.5.dp)
+        Row(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 18.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            tabs.forEachIndexed { i, name ->
+                Text(
+                    name.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (i == selected) Gold.Main else Ivory.Tertiary,
+                    modifier = Modifier.clickable(interactionSource = null, indication = null) { onSelect(i) }
+                )
+            }
+        }
+    }
+}
