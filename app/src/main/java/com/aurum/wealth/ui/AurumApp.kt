@@ -36,7 +36,11 @@ fun AurumApp() {
         bottomBar = { TabBar(selected) { selected = it } }
     ) { inner ->
         Box(Modifier.padding(inner).fillMaxSize()) {
-            if (selected == 0) HomeScreen() else Placeholder(tabs[selected])
+            when (selected) {
+                0 -> HomeScreen()
+                1 -> FlowScreen()
+                else -> Placeholder(tabs[selected])
+            }
         }
     }
 }
