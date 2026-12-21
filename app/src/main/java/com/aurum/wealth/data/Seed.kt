@@ -2,10 +2,12 @@ package com.aurum.wealth.data
 
 import java.time.LocalDate
 import java.time.ZoneId
-
+import android.content.Context
 object Seed {
-    suspend fun ifEmpty(db: AurumDatabase) {
-        if (db.ledger().count() > 0) return
+    suspend fun ifEmpty(db: AurumDatabase, context: Context) {
+        val prefs = context.getSharedPreferences("aurum_state", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("seeded", false) || db.ledger().count() > 0) return
+        prefs.edit().putBoolean("seeded", true).apply()
         val mpesa = db.accounts().insert(Account(name = "M-Pesa", type = "mobile_money"))
         val bank = db.accounts().insert(Account(name = "Bank", type = "bank"))
         val today = LocalDate.now()

@@ -30,7 +30,7 @@ import java.util.Locale
 fun FlowScreen() {
     val context = LocalContext.current
     val db = remember { AurumDatabase.get(context) }
-    LaunchedEffect(Unit) { Seed.ifEmpty(db) }
+    LaunchedEffect(Unit) { Seed.ifEmpty(db, context) }
     val entries by remember { db.ledger().observeAll() }.collectAsState(initial = emptyList())
 
     val monthStart = remember {

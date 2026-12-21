@@ -25,12 +25,13 @@ import androidx.compose.ui.unit.dp
 import com.aurum.wealth.ui.theme.Gold
 import com.aurum.wealth.ui.theme.Ink
 import com.aurum.wealth.ui.theme.Ivory
-
+import androidx.compose.runtime.mutableStateOf
 private val tabs = listOf("Home", "Flow", "Plan", "Portfolio", "Vault")
 
 @Composable
 fun AurumApp() {
     var selected by remember { mutableIntStateOf(0) }
+    var adding by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = Ink.Base,
         bottomBar = { TabBar(selected) { selected = it } }
@@ -41,8 +42,19 @@ fun AurumApp() {
                 1 -> FlowScreen()
                 else -> Placeholder(tabs[selected])
             }
+            if (selected <= 1) {
+                Text(
+                    "+ ADD",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Ivory.Primary,
+                    modifier = Modifier.align(Alignment.TopEnd)
+                        .clickable { adding = true }
+                        .padding(24.dp)
+                )
+            }
         }
     }
+    if (adding) AddEntryDialog { adding = false }
 }
 
 @Composable
