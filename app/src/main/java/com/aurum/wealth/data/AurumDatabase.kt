@@ -9,8 +9,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Database(
-    entities = [Account::class, LedgerEntry::class, CategoryRule::class, UnreadMessage::class],
-    version = 3,
+    entities = [Account::class, LedgerEntry::class, CategoryRule::class, UnreadMessage::class, Goal::class],
+    version = 4,
     exportSchema = false
 )
 abstract class AurumDatabase : RoomDatabase() {
@@ -18,6 +18,7 @@ abstract class AurumDatabase : RoomDatabase() {
     abstract fun ledger(): LedgerDao
     abstract fun rules(): RuleDao
     abstract fun unread(): UnreadDao
+    abstract fun goals(): GoalDao
 
     companion object {
         @Volatile private var instance: AurumDatabase? = null
@@ -38,6 +39,12 @@ abstract class AurumDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS goals (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, targetEpochDay INTEGER NOT NULL, costTodayMinor INTEGER NOT NULL, goalInflation REAL, savedMinor INTEGER NOT NULL, monthlyMinor INTEGER NOT NULL)")
+            }
+        }
+
         fun get(context: Context): AurumDatabase =
             instance ?: synchronized(this) {
                 instance ?: build(context.applicationContext).also { instance = it }
@@ -48,7 +55,7 @@ abstract class AurumDatabase : RoomDatabase() {
             val factory = SupportOpenHelperFactory(KeyVault.databaseKey(context))
             return Room.databaseBuilder(context, AurumDatabase::class.java, "aurum.db")
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
         }
     }

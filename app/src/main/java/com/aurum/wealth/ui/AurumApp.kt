@@ -40,6 +40,7 @@ fun AurumApp() {
             when (selected) {
                 0 -> HomeScreen()
                 1 -> FlowScreen()
+                2 -> PlanScreen()
                 else -> Placeholder(tabs[selected])
             }
             if (selected <= 1) {

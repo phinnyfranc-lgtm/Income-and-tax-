@@ -41,3 +41,13 @@ data class UnreadMessage(
     val receivedAt: Long,
     val handled: Boolean = false
 )
+@Entity(tableName = "goals")
+data class Goal(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val targetEpochDay: Long,
+    val costTodayMinor: Long,
+    val goalInflation: Double? = null,
+    val savedMinor: Long,
+    val monthlyMinor: Long
+)
