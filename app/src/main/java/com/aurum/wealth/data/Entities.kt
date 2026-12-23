@@ -12,7 +12,10 @@ data class Account(
     val currency: String = "KES"
 )
 
-@Entity(tableName = "ledger", indices = [Index("timestamp")])
+@Entity(
+    tableName = "ledger",
+    indices = [Index("timestamp"), Index(value = ["reference"], unique = true)]
+)
 data class LedgerEntry(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val accountId: Long,
@@ -20,5 +23,21 @@ data class LedgerEntry(
     val amountMinor: Long,
     val counterparty: String,
     val category: String,
-    val source: String
+    val source: String,
+    val reference: String? = null,
+    val balanceMinor: Long? = null
+)
+
+@Entity(tableName = "category_rules")
+data class CategoryRule(
+    @PrimaryKey val matchKey: String,
+    val category: String
+)
+
+@Entity(tableName = "unread_messages", indices = [Index(value = ["body"], unique = true)])
+data class UnreadMessage(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val body: String,
+    val receivedAt: Long,
+    val handled: Boolean = false
 )

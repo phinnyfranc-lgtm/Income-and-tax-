@@ -4,15 +4,39 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
-@Database(entities = [Account::class, LedgerEntry::class], version = 1, exportSchema = false)
+@Database(
+    entities = [Account::class, LedgerEntry::class, CategoryRule::class, UnreadMessage::class],
+    version = 3,
+    exportSchema = false
+)
 abstract class AurumDatabase : RoomDatabase() {
     abstract fun accounts(): AccountDao
     abstract fun ledger(): LedgerDao
+    abstract fun rules(): RuleDao
+    abstract fun unread(): UnreadDao
 
     companion object {
         @Volatile private var instance: AurumDatabase? = null
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE ledger ADD COLUMN reference TEXT")
+                db.execSQL("ALTER TABLE ledger ADD COLUMN balanceMinor INTEGER")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_ledger_reference ON ledger (reference)")
+            }
+        }
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS category_rules (matchKey TEXT NOT NULL, category TEXT NOT NULL, PRIMARY KEY(matchKey))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS unread_messages (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, body TEXT NOT NULL, receivedAt INTEGER NOT NULL, handled INTEGER NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_unread_messages_body ON unread_messages (body)")
+            }
+        }
 
         fun get(context: Context): AurumDatabase =
             instance ?: synchronized(this) {
@@ -24,6 +48,7 @@ abstract class AurumDatabase : RoomDatabase() {
             val factory = SupportOpenHelperFactory(KeyVault.databaseKey(context))
             return Room.databaseBuilder(context, AurumDatabase::class.java, "aurum.db")
                 .openHelperFactory(factory)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
         }
     }

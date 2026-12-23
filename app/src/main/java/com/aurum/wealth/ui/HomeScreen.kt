@@ -71,6 +71,7 @@ fun HomeScreen() {
             latest?.let { "${it.counterparty}  ${Money(it.amountMinor).format()}" } ?: "None yet",
             Ivory.Primary
         )
+        CaptureSection()
         HorizontalDivider(color = Ink.Hairline, thickness = 0.5.dp)
         Spacer(Modifier.height(24.dp))
         if (hasSamples) {
@@ -80,6 +81,7 @@ fun HomeScreen() {
                 style = MaterialTheme.typography.labelSmall,
                 color = Ivory.Secondary,
                 modifier = Modifier.clickable { scope.launch { db.ledger().deleteSamples() } }.padding(vertical = 16.dp)
+
             )
         }
         Spacer(Modifier.height(24.dp))

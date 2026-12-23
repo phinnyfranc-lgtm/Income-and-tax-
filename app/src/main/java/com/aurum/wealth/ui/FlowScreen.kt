@@ -1,6 +1,7 @@
 package com.aurum.wealth.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +33,8 @@ fun FlowScreen() {
     val db = remember { AurumDatabase.get(context) }
     LaunchedEffect(Unit) { Seed.ifEmpty(db, context) }
     val entries by remember { db.ledger().observeAll() }.collectAsState(initial = emptyList())
+    var editing by remember { mutableStateOf<LedgerEntry?>(null) }
+    var onlyReview by remember { mutableStateOf(false) }
 
     val monthStart = remember {
         LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -44,6 +47,7 @@ fun FlowScreen() {
         .map { (name, list) -> name to -list.sumOf { it.amountMinor } }
         .sortedByDescending { it.second }
     val top = categories.firstOrNull()?.second ?: 1L
+    val shown = if (onlyReview) entries.filter { it.category == "Uncategorised" } else entries
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         item {
@@ -64,16 +68,25 @@ fun FlowScreen() {
         }
         item {
             Spacer(Modifier.height(36.dp))
-            Text("LEDGER", style = MaterialTheme.typography.labelSmall, color = Ivory.Secondary)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("LEDGER", style = MaterialTheme.typography.labelSmall, color = Ivory.Secondary)
+                Text(
+                    if (onlyReview) "SHOWING: TO REVIEW" else "SHOWING: ALL",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Gold.Main,
+                    modifier = Modifier.clickable { onlyReview = !onlyReview }
+                )
+            }
             Spacer(Modifier.height(8.dp))
         }
-        items(entries, key = { it.id }) { LedgerLine(it) }
+        items(shown, key = { it.id }) { LedgerLine(it) { editing = it } }
         item {
             Spacer(Modifier.height(24.dp))
-            Text("Sample entries. Nothing shown here is real yet.", style = MaterialTheme.typography.bodyMedium, color = Ivory.Tertiary)
+            Text("Tap any line to set its category.", style = MaterialTheme.typography.bodyMedium, color = Ivory.Tertiary)
             Spacer(Modifier.height(24.dp))
         }
     }
+    editing?.let { EditCategoryDialog(it) { editing = null } }
 }
 
 @Composable
@@ -110,9 +123,9 @@ private fun CategoryRow(name: String, amount: Long, top: Long, highlight: Boolea
 private val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
 
 @Composable
-private fun LedgerLine(entry: LedgerEntry) {
+private fun LedgerLine(entry: LedgerEntry, onClick: () -> Unit) {
     HorizontalDivider(color = Ink.Hairline, thickness = 0.5.dp)
-    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(entry.counterparty, style = MaterialTheme.typography.bodyLarge, color = Ivory.Primary)
             Text(
@@ -123,6 +136,10 @@ private fun LedgerLine(entry: LedgerEntry) {
         }
         Spacer(Modifier.height(4.dp))
         val date = Instant.ofEpochMilli(entry.timestamp).atZone(ZoneId.systemDefault()).format(dateFormat)
-        Text("$date  ·  ${entry.category}", style = MaterialTheme.typography.bodyMedium, color = Ivory.Tertiary)
+        Text(
+            "$date  ·  ${entry.category}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (entry.category == "Uncategorised") Signal.Watch else Ivory.Tertiary
+        )
     }
 }
