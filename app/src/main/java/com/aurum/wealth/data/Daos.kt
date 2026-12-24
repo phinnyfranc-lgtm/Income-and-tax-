@@ -1,12 +1,12 @@
 package com.aurum.wealth.data
 
 import androidx.room.Dao
+import androidx.room.Update
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
-import androidx.room.Delete
-import androidx.room.Update
 
 @Dao
 interface AccountDao {
@@ -71,6 +71,7 @@ interface UnreadDao {
     @Query("UPDATE unread_messages SET handled = 1 WHERE body = :body")
     suspend fun markHandledByBody(body: String)
 }
+
 @Dao
 interface GoalDao {
     @Query("SELECT * FROM goals ORDER BY targetEpochDay ASC")
@@ -81,4 +82,19 @@ interface GoalDao {
     @Update suspend fun update(goal: Goal)
 
     @Delete suspend fun delete(goal: Goal)
+}
+
+@Dao
+interface TaxDao {
+    @Query("SELECT * FROM tax_tags")
+    fun observeTags(): Flow<List<TaxTag>>
+
+    @Query("SELECT * FROM tax_rules")
+    fun observeRules(): Flow<List<TaxRule>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun tag(tag: TaxTag)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun rule(rule: TaxRule)
 }

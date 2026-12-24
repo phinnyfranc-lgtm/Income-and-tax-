@@ -37,6 +37,8 @@ private fun minorOrNull(text: String, allowBlank: Boolean): Long? {
     }
 }
 
+private fun money(minor: Long) = String.format(Locale.US, "%d.%02d", minor / 100, minor % 100)
+
 private val monthInput = DateTimeFormatter.ofPattern("M/yyyy")
 
 @Composable
@@ -48,9 +50,9 @@ fun GoalDialog(existing: Goal?, onDismiss: () -> Unit) {
     var date by remember {
         mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.targetEpochDay).let { d -> "${d.monthValue}/${d.year}" } } ?: "")
     }
-    var cost by remember { mutableStateOf(existing?.let { String.format(Locale.US, "%d.%02d", it.costTodayMinor / 100, it.costTodayMinor % 100) } ?: "") }
-    var saved by remember { mutableStateOf(existing?.let { String.format(Locale.US, "%d.%02d", it.savedMinor / 100, it.savedMinor % 100) } ?: "") }
-    var monthly by remember { mutableStateOf(existing?.let { String.format(Locale.US, "%d.%02d", it.monthlyMinor / 100, it.monthlyMinor % 100) } ?: "") }
+    var cost by remember { mutableStateOf(existing?.let { money(it.costTodayMinor) } ?: "") }
+    var saved by remember { mutableStateOf(existing?.let { money(it.savedMinor) } ?: "") }
+    var monthly by remember { mutableStateOf(existing?.let { money(it.monthlyMinor) } ?: "") }
     var inflation by remember { mutableStateOf(existing?.goalInflation?.let { String.format(Locale.US, "%.1f", it * 100) } ?: "") }
 
     val target = runCatching { YearMonth.parse(date.trim(), monthInput) }.getOrNull()
@@ -58,9 +60,8 @@ fun GoalDialog(existing: Goal?, onDismiss: () -> Unit) {
     val savedMinor = minorOrNull(saved, allowBlank = true)
     val monthlyMinor = minorOrNull(monthly, allowBlank = true)
     val inflationValue = if (inflation.isBlank()) null else inflation.trim().toDoubleOrNull()?.div(100)
-    val inflationOk = inflation.isBlank() || inflationValue != null
     val canSave = name.isNotBlank() && target != null && costMinor != null && costMinor > 0 &&
-            savedMinor != null && monthlyMinor != null && inflationOk
+        savedMinor != null && monthlyMinor != null && (inflation.isBlank() || inflationValue != null)
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
@@ -69,9 +70,9 @@ fun GoalDialog(existing: Goal?, onDismiss: () -> Unit) {
         ) {
             Text(if (existing == null) "NEW GOAL" else "EDIT GOAL", style = MaterialTheme.typography.labelSmall, color = Ivory.Secondary)
             Spacer(Modifier.height(20.dp))
-            AurumField("Name, for example School fees", name, KeyboardType.Text) { name = it }
+            AurumField("Name", name, KeyboardType.Text) { name = it }
             Spacer(Modifier.height(16.dp))
-            AurumField("Needed by (month/year, for example 9/2028)", date, KeyboardType.Text) { date = it }
+            AurumField("Needed by (month/year, e.g. 9/2028)", date, KeyboardType.Text) { date = it }
             Spacer(Modifier.height(16.dp))
             AurumField("Cost in today's money (KES)", cost, KeyboardType.Decimal) { cost = it }
             Spacer(Modifier.height(16.dp))
@@ -79,39 +80,32 @@ fun GoalDialog(existing: Goal?, onDismiss: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             AurumField("Putting in each month (KES)", monthly, KeyboardType.Decimal) { monthly = it }
             Spacer(Modifier.height(16.dp))
-            AurumField("This cost's own yearly price rise % (blank uses national inflation)", inflation, KeyboardType.Decimal) { inflation = it }
+            AurumField("This cost's own yearly rise % (blank = automatic)", inflation, KeyboardType.Decimal) { inflation = it }
             Spacer(Modifier.height(24.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                if (existing != null) {
-                    Text(
-                        "DELETE", style = MaterialTheme.typography.labelSmall, color = Signal.Negative,
-                        modifier = Modifier.clickable { scope.launch { db.goals().delete(existing); onDismiss() } }.padding(16.dp)
-                    )
-                } else {
-                    Spacer(Modifier.width(1.dp))
-                }
-                Row {
-                    Text(
-                        "CANCEL", style = MaterialTheme.typography.labelSmall, color = Ivory.Secondary,
-                        modifier = Modifier.clickable(onClick = onDismiss).padding(16.dp)
-                    )
-                    Text(
-                        "SAVE", style = MaterialTheme.typography.labelSmall,
-                        color = if (canSave) Gold.Main else Ivory.Tertiary,
-                        modifier = Modifier.clickable(enabled = canSave) {
-                            scope.launch {
-                                val goal = Goal(
-                                    id = existing?.id ?: 0, name = name.trim(),
-                                    targetEpochDay = target!!.atDay(1).toEpochDay(),
-                                    costTodayMinor = costMinor!!, goalInflation = inflationValue,
-                                    savedMinor = savedMinor!!, monthlyMinor = monthlyMinor!!
-                                )
-                                if (existing == null) db.goals().insert(goal) else db.goals().update(goal)
-                                onDismiss()
-                            }
-                        }.padding(16.dp)
-                    )
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (existing != null) Text(
+                    "DELETE", style = MaterialTheme.typography.labelSmall, color = Signal.Negative,
+                    modifier = Modifier.clickable { scope.launch { db.goals().delete(existing); onDismiss() } }.padding(16.dp)
+                )
+                Text(
+                    "CANCEL", style = MaterialTheme.typography.labelSmall, color = Ivory.Secondary,
+                    modifier = Modifier.clickable(onClick = onDismiss).padding(16.dp)
+                )
+                Text(
+                    "SAVE", style = MaterialTheme.typography.labelSmall, color = if (canSave) Gold.Main else Ivory.Tertiary,
+                    modifier = Modifier.clickable(enabled = canSave) {
+                        scope.launch {
+                            val goal = Goal(
+                                id = existing?.id ?: 0, name = name.trim(),
+                                targetEpochDay = target!!.atDay(1).toEpochDay(),
+                                costTodayMinor = costMinor!!, goalInflation = inflationValue,
+                                savedMinor = savedMinor!!, monthlyMinor = monthlyMinor!!
+                            )
+                            if (existing == null) db.goals().insert(goal) else db.goals().update(goal)
+                            onDismiss()
+                        }
+                    }.padding(16.dp)
+                )
             }
         }
     }

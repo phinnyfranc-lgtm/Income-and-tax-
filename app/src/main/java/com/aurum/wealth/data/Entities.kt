@@ -41,6 +41,7 @@ data class UnreadMessage(
     val receivedAt: Long,
     val handled: Boolean = false
 )
+
 @Entity(tableName = "goals")
 data class Goal(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -51,3 +52,9 @@ data class Goal(
     val savedMinor: Long,
     val monthlyMinor: Long
 )
+
+@Entity(tableName = "tax_tags")
+data class TaxTag(@PrimaryKey val entryId: Long, val head: String, val invoiceNo: String? = null)
+
+@Entity(tableName = "tax_rules")
+data class TaxRule(@PrimaryKey val matchKey: String, val head: String)

@@ -35,6 +35,7 @@ fun FlowScreen() {
     val entries by remember { db.ledger().observeAll() }.collectAsState(initial = emptyList())
     var editing by remember { mutableStateOf<LedgerEntry?>(null) }
     var onlyReview by remember { mutableStateOf(false) }
+    var showTax by remember { mutableStateOf(false) }
 
     val monthStart = remember {
         LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -59,6 +60,10 @@ fun FlowScreen() {
             FlowBar("Out", spending, maxOf(income, spending), Signal.Negative)
             Spacer(Modifier.height(12.dp))
             Text("Net ${Money(income - spending).format()}", style = MaterialTheme.typography.headlineSmall, color = Ivory.Primary)
+            Text(
+                "TAX YEAR  ›", style = MaterialTheme.typography.labelSmall, color = Gold.Main,
+                modifier = Modifier.clickable { showTax = true }.padding(vertical = 16.dp)
+            )
             Spacer(Modifier.height(36.dp))
             Text("WHERE IT WENT", style = MaterialTheme.typography.labelSmall, color = Ivory.Secondary)
             Spacer(Modifier.height(8.dp))
@@ -87,6 +92,7 @@ fun FlowScreen() {
         }
     }
     editing?.let { EditCategoryDialog(it) { editing = null } }
+    if (showTax) TaxScreen { showTax = false }
 }
 
 @Composable

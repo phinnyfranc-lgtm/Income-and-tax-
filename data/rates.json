@@ -1,0 +1,10 @@
+{
+  "inflation": {"value": 0.076, "asOf": "Nov 2026"},
+  "tbill91": {"value": 0.087493, "asOf": "21 Dec 2026"},
+  "categories": {
+    "headline": 0.076,
+    "asOf": "Oct-Nov 2026 (KNBS)",
+    "rates": {"Food": 0.108, "Transport": 0.169, "Housing": 0.040, "Utilities": 0.040,
+              "Education": 0.031, "Dining": 0.030, "Health": 0.028, "Insurance": 0.011}
+  }
+}
