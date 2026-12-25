@@ -58,3 +58,14 @@ data class TaxTag(@PrimaryKey val entryId: Long, val head: String, val invoiceNo
 
 @Entity(tableName = "tax_rules")
 data class TaxRule(@PrimaryKey val matchKey: String, val head: String)
+
+/** Money you moved into or out of an investment. kind: setaside, tax, opening, withdrawal, convert. */
+@Entity(tableName = "moves")
+data class Move(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val instrumentId: String,
+    val amountMinor: Long,
+    val date: Long,
+    val kind: String,
+    val waitingFor: String? = null
+)

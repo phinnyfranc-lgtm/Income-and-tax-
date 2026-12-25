@@ -16,7 +16,7 @@ data class SimResult(
 object MonteCarlo {
     const val LONG_RUN_INFLATION = 0.05 // midpoint of the central bank target
 
-    private fun risk(id: String): Pair<Double, Double> = when (id) { // yearly volatility, inflation pass-through
+    fun risk(id: String): Pair<Double, Double> = when (id) { // yearly volatility, inflation pass-through
         "mmf" -> 0.01 to 0.5
         "tbill91", "tbill182", "tbill364" -> 0.008 to 0.5
         "tbond", "infra" -> 0.03 to 0.0
@@ -30,10 +30,11 @@ object MonteCarlo {
         return u * sqrt(-2 * kotlin.math.ln(s) / s)
     }
 
-    fun run(goal: GoalInput, instrument: Instrument, inflationNow: Double, paths: Int = 3000, seed: Long = 42): SimResult {
+    fun run(goal: GoalInput, instrument: Instrument, inflationNow: Double, paths: Int = 3000, seed: Long = 42,
+            riskOverride: Pair<Double, Double>? = null): SimResult {
         val months = goal.monthsLeft.coerceAtLeast(0)
         val premium = (goal.goalInflation ?: inflationNow) - inflationNow
-        val (vol, beta) = risk(instrument.id)
+        val (vol, beta) = riskOverride ?: risk(instrument.id)
         val random = Random(seed)
         val finals = LongArray(paths)
         var reached = 0

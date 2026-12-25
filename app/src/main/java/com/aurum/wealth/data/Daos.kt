@@ -98,3 +98,13 @@ interface TaxDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun rule(rule: TaxRule)
 }
+
+@Dao
+interface MoveDao {
+    @Query("SELECT * FROM moves ORDER BY date DESC, id DESC")
+    fun observeAll(): Flow<List<Move>>
+
+    @Insert suspend fun insert(move: Move)
+
+    @Delete suspend fun delete(move: Move)
+}

@@ -38,10 +38,11 @@ fun AurumApp() {
     ) { inner ->
         Box(Modifier.padding(inner).fillMaxSize()) {
             when (selected) {
-                0 -> HomeScreen()
+                0 -> HomeScreen { selected = 2 }
                 1 -> FlowScreen()
                 2 -> PlanScreen()
-                else -> Placeholder(tabs[selected])
+                3 -> PortfolioScreen()
+                else -> VaultScreen()
             }
             if (selected <= 1) {
                 Text(
@@ -56,13 +57,6 @@ fun AurumApp() {
         }
     }
     if (adding) AddEntryDialog { adding = false }
-}
-
-@Composable
-private fun Placeholder(name: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("$name arrives in a later stage.", style = MaterialTheme.typography.bodyMedium, color = Ivory.Tertiary)
-    }
 }
 
 @Composable

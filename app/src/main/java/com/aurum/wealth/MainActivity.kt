@@ -42,7 +42,10 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (SystemClock.elapsedRealtime() - leftAt > 30_000) locked = true
+        val now = SystemClock.elapsedRealtime()
+        // A file picker opened from the Vault must not trigger the lock and lose its result.
+        if (now - leftAt > 30_000 && now > LockGuard.graceUntil) locked = true
+        LockGuard.graceUntil = 0
     }
 
     override fun onStop() {

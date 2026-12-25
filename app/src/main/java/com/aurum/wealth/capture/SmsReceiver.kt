@@ -19,7 +19,7 @@ class SmsReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                MpesaIngest.ingest(app, body)
+                if (MpesaIngest.ingest(app, body) == Outcome.Saved) SetAsideNotice.income(app, body)
             } finally {
                 pending.finish()
             }

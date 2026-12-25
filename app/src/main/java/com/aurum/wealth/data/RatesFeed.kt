@@ -1,11 +1,13 @@
 package com.aurum.wealth.data
 
 import android.content.Context
+import com.aurum.wealth.engine.CbkPage
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
 data class Rates(
     val inflation: Double,
@@ -16,9 +18,13 @@ data class Rates(
     val categories: Map<String, Double>
 )
 
-/** The only thing the app downloads: a small public file of official rates kept up to date in the repo. */
+/** The phone reads the Central Bank page itself. This is the app's only network use. */
 object RatesFeed {
-    private const val FEED = "https://raw.githubusercontent.com/phinnyfranc-lgtm/Income-and-tax-/main/data/rates.json"
+    private val pages = listOf(
+        "https://centralbank.go.ke/statistics/inflation-rates/",
+        "https://www.centralbank.go.ke/inflation-rates/",
+        "https://centralbank.go.ke/"
+    )
     private const val MAX_AGE = 12 * 60 * 60 * 1000L
 
     val bundled = Rates(
@@ -31,40 +37,68 @@ object RatesFeed {
 
     private fun prefs(context: Context) = context.getSharedPreferences("aurum_rates", Context.MODE_PRIVATE)
 
-    fun cached(context: Context): Rates? = prefs(context).getString("json", null)?.let { parse(it) }
-
-    fun parse(text: String): Rates? = runCatching {
-        val root = JSONObject(text)
-        val inflation = root.getJSONObject("inflation")
-        val bill = root.getJSONObject("tbill91")
-        val cats = root.getJSONObject("categories")
-        val table = cats.getJSONObject("rates")
-        val rates = Rates(
-            inflation.getDouble("value"), inflation.getString("asOf"),
-            bill.getDouble("value"), bill.getString("asOf"),
-            cats.getDouble("headline"),
-            table.keys().asSequence().associateWith { table.getDouble(it) }
+    fun cached(context: Context): Rates? {
+        val p = prefs(context)
+        val inflation = p.getString("cbk_inflation", null)?.toDoubleOrNull() ?: return null
+        val bill = p.getString("cbk_bill", null)?.toDoubleOrNull() ?: return null
+        return bundled.copy(
+            inflation = inflation, inflationAsOf = p.getString("cbk_inflation_asof", "") ?: "",
+            tbill91 = bill, tbillAsOf = p.getString("cbk_bill_asof", "") ?: ""
         )
-        require(rates.inflation in 0.0..0.4 && rates.tbill91 in 0.01..0.3)
-        rates
-    }.getOrNull()
+    }
 
-    /** Downloads when the saved copy is over 12 hours old, or when forced. True if new data arrived. */
+    fun status(context: Context): String = prefs(context).getString("status", "Not checked yet") ?: ""
+
+    /** Follows redirects by hand and keeps cookies, which some bot filters require. */
+    private fun download(start: String): String {
+        var url = start
+        val cookies = linkedMapOf<String, String>()
+        repeat(5) {
+            val c = URL(url).openConnection() as HttpURLConnection
+            try {
+                c.instanceFollowRedirects = false
+                c.connectTimeout = 15_000
+                c.readTimeout = 20_000
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+                c.setRequestProperty("Accept", "text/html")
+                if (cookies.isNotEmpty()) c.setRequestProperty("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
+                val code = c.responseCode
+                c.headerFields.filterKeys { it.equals("Set-Cookie", ignoreCase = true) }.values.flatten().forEach {
+                    val pair = it.substringBefore(';')
+                    if ('=' in pair) cookies[pair.substringBefore('=')] = pair.substringAfter('=')
+                }
+                if (code == 200) return c.inputStream.bufferedReader().use { it.readText() }
+                check(code in 300..399) { "HTTP $code" }
+                c.getHeaderField("Location")?.let { url = URL(URL(url), it).toString() }
+            } finally {
+                c.disconnect()
+            }
+        }
+        error("Too many redirects")
+    }
+
+    /** Checks when the saved copy is over 12 hours old, or when forced. True if rates were read. */
     suspend fun refresh(context: Context, force: Boolean = false): Boolean = withContext(Dispatchers.IO) {
         val p = prefs(context)
         if (!force && System.currentTimeMillis() - p.getLong("fetchedAt", 0) < MAX_AGE) return@withContext false
-        runCatching {
-            val connection = URL(FEED).openConnection() as HttpURLConnection
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 10_000
-            try {
-                check(connection.responseCode == 200)
-                val text = connection.inputStream.bufferedReader().use { it.readText() }
-                checkNotNull(parse(text))
-                p.edit().putString("json", text).putLong("fetchedAt", System.currentTimeMillis()).apply()
-            } finally {
-                connection.disconnect()
-            }
-        }.isSuccess
+        val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMM HH:mm"))
+        var problem = "page format not recognised"
+        for (page in pages) {
+            val rates = try {
+                CbkPage.parse(download(page))
+            } catch (e: Exception) {
+                problem = e.message ?: e.javaClass.simpleName
+                null
+            } ?: continue
+            p.edit()
+                .putString("cbk_inflation", rates.inflation.toString()).putString("cbk_inflation_asof", rates.inflationAsOf)
+                .putString("cbk_bill", rates.tbill91.toString()).putString("cbk_bill_asof", rates.tbillAsOf)
+                .putLong("fetchedAt", System.currentTimeMillis())
+                .putString("status", "Updated $stamp from the Central Bank")
+                .apply()
+            return@withContext true
+        }
+        p.edit().putString("status", "Check failed $stamp: $problem").apply()
+        false
     }
 }

@@ -29,7 +29,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 @Composable
-fun HomeScreen() {
+fun HomeScreen(onOpenPlan: () -> Unit = {}) {
     val context = LocalContext.current
     val db = remember { AurumDatabase.get(context) }
     val scope = rememberCoroutineScope()
@@ -39,7 +39,7 @@ fun HomeScreen() {
     val monthStart = remember {
         LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
-    val month = entries.filter { it.timestamp >= monthStart }
+    val month = entries.filter { it.timestamp >= monthStart && it.category != "Transfer" }
     val income = month.filter { it.amountMinor > 0 }.sumOf { it.amountMinor }
     val spending = -month.filter { it.amountMinor < 0 }.sumOf { it.amountMinor }
     val surplus = income - spending
@@ -65,6 +65,7 @@ fun HomeScreen() {
             Stat("SAVINGS RATE", savingsRate, if (surplus > 0) Signal.Positive else Ivory.Secondary)
         }
         Spacer(Modifier.height(32.dp))
+        SetAsideSummary(onOpenPlan)
         LedgerRow("Awaiting review", if (review == 0) "None" else "$review entries", Ivory.Primary)
         LedgerRow(
             "Latest entry",

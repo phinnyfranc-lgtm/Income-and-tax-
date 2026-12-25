@@ -4,7 +4,7 @@ import com.aurum.wealth.capture.matchKey
 
 val DEFAULT_CATEGORIES = listOf(
     "Food", "Transport", "Housing", "Utilities", "Education", "Dining",
-    "Insurance", "Income", "Cash", "Fees", "Other"
+    "Insurance", "Income", "Cash", "Fees", "Transfer", "Other"
 )
 
 object Categorise {

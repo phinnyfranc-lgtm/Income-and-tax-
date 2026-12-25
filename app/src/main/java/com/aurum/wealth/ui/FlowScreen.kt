@@ -40,7 +40,7 @@ fun FlowScreen() {
     val monthStart = remember {
         LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
-    val month = entries.filter { it.timestamp >= monthStart }
+    val month = entries.filter { it.timestamp >= monthStart && it.category != "Transfer" }
     val income = month.filter { it.amountMinor > 0 }.sumOf { it.amountMinor }
     val spending = -month.filter { it.amountMinor < 0 }.sumOf { it.amountMinor }
     val categories = month.filter { it.amountMinor < 0 }
