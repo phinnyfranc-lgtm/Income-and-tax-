@@ -10,7 +10,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 @Database(
     entities = [Account::class, LedgerEntry::class, CategoryRule::class, UnreadMessage::class, Goal::class, TaxTag::class, TaxRule::class, Move::class],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AurumDatabase : RoomDatabase() {
@@ -60,6 +60,12 @@ abstract class AurumDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE moves ADD COLUMN product TEXT")
+            }
+        }
+
         fun get(context: Context): AurumDatabase =
             instance ?: synchronized(this) {
                 instance ?: build(context.applicationContext).also { instance = it }
@@ -70,7 +76,7 @@ abstract class AurumDatabase : RoomDatabase() {
             val factory = SupportOpenHelperFactory(KeyVault.databaseKey(context))
             return Room.databaseBuilder(context, AurumDatabase::class.java, "aurum.db")
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
         }
     }

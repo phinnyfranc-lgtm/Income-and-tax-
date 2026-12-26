@@ -56,18 +56,6 @@ class PlannerTest {
 class SetAsideTest {
     private val a = Assumptions(Defaults.INFLATION, Defaults.MARGIN, Defaults.instruments)
 
-    @Test fun slicesAddUpToTheAmount() {
-        for (style in Style.entries) {
-            val slices = SetAside.allocate(1_234_567L, 0, 500_000L, style, a, 0.076)
-            assertEquals(1_234_567L, slices.sumOf { it.amountMinor })
-        }
-    }
-
-    @Test fun smallBondSharesWaitInTheFund() {
-        val slices = SetAside.allocate(2_000_000L, 0, 0, Style.Balanced, a, 0.076)
-        assertTrue(slices.any { it.waitingFor == "tbond" && it.instrumentId == "mmf" })
-    }
-
     @Test fun nothingOwedOnceMoved() {
         assertEquals(0L, SetAside.owed(1_000_000L, 0.2, 200_000L))
         assertEquals(200_000L, SetAside.owed(1_000_000L, 0.2, 0L))

@@ -14,12 +14,16 @@ import com.aurum.wealth.Money
 import com.aurum.wealth.data.AurumDatabase
 import com.aurum.wealth.data.PlanInputs
 import com.aurum.wealth.data.PlanSettings
+import com.aurum.wealth.data.ResearchFeed
+import com.aurum.wealth.data.Snapshot
 import com.aurum.wealth.data.taxItems
+import com.aurum.wealth.engine.Advisor
+import com.aurum.wealth.engine.Allocation
+import com.aurum.wealth.engine.Order
 import com.aurum.wealth.engine.PersonalInflation
 import com.aurum.wealth.engine.PersonalInflationCalc
+import com.aurum.wealth.engine.Profile
 import com.aurum.wealth.engine.SetAside
-import com.aurum.wealth.engine.Slice
-import com.aurum.wealth.engine.Style
 import com.aurum.wealth.engine.Tax
 import com.aurum.wealth.ui.theme.Gold
 import com.aurum.wealth.ui.theme.Ink
@@ -34,19 +38,27 @@ private const val DAY = 24L * 60 * 60 * 1000
 
 data class SetAsideState(
     val fraction: Double?,
-    val style: Style,
+    val suggested: Int,
+    val horizon: Int,
+    val fall: Int,
+    val profile: Profile,
     val incomeMinor: Long,
     val since: Long,
     val investOwed: Long,
     val taxOwed: Long,
-    val slices: List<Slice>,
+    val orders: List<Order>,
+    val mix: List<Allocation>,
+    val emergencyHeld: Long,
+    val emergencyTarget: Long,
+    val emergencyMonths: Int,
     val monthlyIncome: Long,
     val inputs: PlanInputs,
     val personal: PersonalInflation?,
-    val planningRate: Double
+    val planningRate: Double,
+    val research: Snapshot
 )
 
-/** Everything the set-aside needs, worked out from the ledger. Bump [version] after changing settings. */
+/** The advisor's file on you, rebuilt from the ledger. Bump [version] after settings or research change. */
 @Composable
 fun rememberSetAside(version: Int): SetAsideState {
     val context = LocalContext.current
@@ -55,18 +67,24 @@ fun rememberSetAside(version: Int): SetAsideState {
     val moves by remember { db.moves().observeAll() }.collectAsState(initial = emptyList())
     val tags by remember { db.tax().observeTags() }.collectAsState(initial = emptyList())
     val rules by remember { db.tax().observeRules() }.collectAsState(initial = emptyList())
+    val research by produceState(ResearchFeed.starting, version) { value = ResearchFeed.load(context) }
     val inputs = remember(version) { PlanSettings.load(context) }
     val prefs = remember { setAsidePrefs(context) }
     val fraction = remember(version) { prefs.getString("fraction", null)?.toDoubleOrNull() }
-    val style = remember(version) { Style.entries.firstOrNull { it.name == prefs.getString("style", null) } ?: Style.Balanced }
+    val horizon = remember(version) { prefs.getInt("horizon", -1) }
+    val fall = remember(version) { prefs.getInt("fall", -1) }
+    val profile = if (horizon < 0 || fall < 0) Profile.Conservative else Advisor.profile(horizon, fall)
     val startAt = remember(version) { prefs.getLong("startAt", System.currentTimeMillis()) }
 
     val now = System.currentTimeMillis()
     val real = entries.filter { it.source != "sample" && it.category != "Transfer" }
     val recent = real.filter { it.timestamp >= now - 90 * DAY }
-    val months = recent.minOfOrNull { it.timestamp }?.let { ((now - it) / (30 * DAY) + 1).coerceIn(1, 3) } ?: 1L
+    val months = recent.minOfOrNull { it.timestamp }?.let { ((now - it) / (30 * DAY) + 1).coerceIn(1L, 3L) } ?: 1L
     val spend = recent.filter { it.amountMinor < 0 }.groupBy { it.category }
         .mapValues { (_, list) -> -list.sumOf { it.amountMinor } }
+    val spending = spend.values.sum()
+    val incomes = recent.filter { it.amountMinor > 0 }
+    val byMonth = incomes.groupBy { (now - it.timestamp) / (30 * DAY) }.values.map { list -> list.sumOf { it.amountMinor } }
     val personal = PersonalInflationCalc.compute(spend, inputs.categoryRates)
     val national = inputs.assumptions.inflation
     val planning = if (personal != null && personal.coverage >= 0.5) maxOf(national, personal.rate) else national
@@ -75,9 +93,10 @@ fun rememberSetAside(version: Int): SetAsideState {
     val moved = moves.filter { it.kind == "setaside" && it.date >= startAt }.sumOf { it.amountMinor }
     val investOwed = if (fraction == null) 0L else SetAside.owed(income, fraction, moved)
 
-    val liquid = inputs.assumptions.instruments.filter { it.minMonths < 12 }.map { it.id }.toSet()
-    val emergencyHeld = moves.filter { it.instrumentId in liquid && it.waitingFor == null }.sumOf { it.amountMinor }
-    val emergencyTarget = 3 * (spend.values.sum() / months)
+    val cashIds = setOf("mmf", "tbill91", "tbill182", "tbill364")
+    val emergencyHeld = moves.filter { it.instrumentId in cashIds && it.waitingFor == null }.sumOf { it.amountMinor }
+    val emergencyMonths = Advisor.emergencyMonths(byMonth)
+    val emergencyTarget = emergencyMonths * (spending / months)
 
     val year = LocalDate.now().year
     val pay = context.getSharedPreferences("aurum_tax", Context.MODE_PRIVATE)
@@ -87,11 +106,13 @@ fun rememberSetAside(version: Int): SetAsideState {
     }.sumOf { it.amountMinor }
     val taxOwed = (Tax.estimate(taxItems(entries, tags, rules, year), pay).totalMinor - taxSaved).coerceAtLeast(0)
 
+    val typical = incomes.sumOf { it.amountMinor } / months
     return SetAsideState(
-        fraction, style, income, startAt, investOwed, taxOwed,
-        SetAside.allocate(investOwed, emergencyHeld, emergencyTarget, style, inputs.assumptions, planning),
-        recent.filter { it.amountMinor > 0 }.sumOf { it.amountMinor } / months,
-        inputs, personal, planning
+        fraction, Advisor.suggestedRate(incomes.sumOf { it.amountMinor }, spending), horizon, fall, profile,
+        income, startAt, investOwed, taxOwed,
+        Advisor.orders(investOwed, emergencyHeld, emergencyTarget, profile, research.market, inputs.assumptions, planning),
+        Advisor.mix(profile, research.market, inputs.assumptions, planning, maxOf(investOwed, 1_000_000L)),
+        emergencyHeld, emergencyTarget, emergencyMonths, typical, inputs, personal, planning, research
     )
 }
 

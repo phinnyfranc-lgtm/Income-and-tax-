@@ -13,7 +13,7 @@ object Backup {
     private val preferenceFiles = listOf("aurum_setaside", "aurum_overrides", "aurum_tax", "aurum_state")
 
     fun export(context: Context, db: AurumDatabase): String {
-        val root = JSONObject().put("version", 6)
+        val root = JSONObject().put("version", 7)
         val data = JSONObject()
         for (table in tables) {
             val rows = JSONArray()
@@ -51,7 +51,7 @@ object Backup {
     /** Replaces the current contents. All tables change together or not at all. */
     fun restore(context: Context, db: AurumDatabase, json: String) {
         val root = JSONObject(json)
-        require(root.getInt("version") <= 6) { "This backup is from a newer version of the app" }
+        require(root.getInt("version") <= 7) { "This backup is from a newer version of the app" }
         val data = root.getJSONObject("tables")
         db.runInTransaction {
             val w = db.openHelper.writableDatabase

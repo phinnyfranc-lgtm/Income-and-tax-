@@ -29,7 +29,7 @@ import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
 
 private val extraHoldings = listOf(
-    "sacco" to "SACCO savings", "property" to "Property stake", "trading" to "Trading or broker account", "other" to "Other"
+    "fif" to "Fixed income funds", "shares" to "NSE shares", "sacco" to "SACCO savings", "property" to "Property stake", "trading" to "Trading or broker account", "other" to "Other"
 )
 private val billDays = mapOf("tbill91" to 91L, "tbill182" to 182L, "tbill364" to 364L)
 private val day = DateTimeFormatter.ofPattern("d MMM yyyy")
@@ -72,7 +72,9 @@ fun PortfolioScreen() {
         Spacer(Modifier.height(20.dp))
 
         waiting.forEach { (target, list) ->
-            val ready = list.sumOf { it.amountMinor } / SetAside.BOND_MINIMUM * SetAside.BOND_MINIMUM
+            val held = list.sumOf { it.amountMinor }
+            // Shares can be bought from about KES 5,000. Bonds come in steps of KES 50,000.
+            val ready = if (target == "shares") (if (held >= 500_000L) held else 0L) else held / SetAside.BOND_MINIMUM * SetAside.BOND_MINIMUM
             if (ready > 0) {
                 Text("${Money(ready).format()} is ready for a ${names[target] ?: target}.", style = MaterialTheme.typography.bodyLarge, color = Signal.Positive)
                 Link("I HAVE BOUGHT IT") {
@@ -95,6 +97,8 @@ fun PortfolioScreen() {
                     Text(Money(v.roundToLong()).format(), style = MaterialTheme.typography.bodyLarge, color = Ivory.Primary)
                 }
                 Body("${(v / total.coerceAtLeast(1.0) * 100).toInt()}% of portfolio")
+                val products = invested.filter { it.instrumentId == id }.mapNotNull { it.product }.distinct()
+                if (products.isNotEmpty()) Body(products.joinToString(", "))
             }
         }
 
@@ -114,7 +118,7 @@ fun PortfolioScreen() {
             Rule()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                    Text("${names[m.instrumentId] ?: m.instrumentId}  ${Money(m.amountMinor).format()}", style = MaterialTheme.typography.bodyMedium, color = Ivory.Secondary)
+                    Text("${m.product ?: names[m.instrumentId] ?: m.instrumentId}  ${Money(m.amountMinor).format()}", style = MaterialTheme.typography.bodyMedium, color = Ivory.Secondary)
                     Body("${dateOf(m.date).format(day)}, ${m.kind}")
                 }
                 Link("REMOVE", active = false) { scope.launch { db.moves().delete(m) } }

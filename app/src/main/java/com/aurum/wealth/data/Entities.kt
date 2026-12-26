@@ -67,5 +67,6 @@ data class Move(
     val amountMinor: Long,
     val date: Long,
     val kind: String,
-    val waitingFor: String? = null
+    val waitingFor: String? = null,
+    val product: String? = null
 )

@@ -49,7 +49,7 @@ object Defaults {
 
     val instruments = listOf(
         Instrument("mmf", "Money-market fund", 0, 0.105, 0.15,
-            note = "Yields are quoted before the 15% withholding tax. 10.5% is near the top of the table; enter your own fund's figure."),
+            note = "Top published yield was about 10.5% in early December 2026. Your fund may pay less, and you should confirm whether its quoted yield is after tax and fees."),
         Instrument("tbill91", "91-day Treasury bill", 0, 0.087493, 0.15,
             note = "CBK auction of 17 December 2026. Tax shown is the usual 15% on interest; confirm for you."),
         Instrument("tbill182", "182-day Treasury bill", 6, 0.088048, 0.15, note = "CBK auction of 17 December 2026."),

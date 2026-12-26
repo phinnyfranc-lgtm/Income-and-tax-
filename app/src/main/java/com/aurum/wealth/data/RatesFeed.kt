@@ -50,7 +50,7 @@ object RatesFeed {
     fun status(context: Context): String = prefs(context).getString("status", "Not checked yet") ?: ""
 
     /** Follows redirects by hand and keeps cookies, which some bot filters require. */
-    private fun download(start: String): String {
+    internal fun download(start: String): String {
         var url = start
         val cookies = linkedMapOf<String, String>()
         repeat(5) {
