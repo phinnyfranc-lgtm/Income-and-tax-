@@ -28,7 +28,6 @@ object SetAsideNotice {
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val amount = Money((parsed.amountMinor * fraction).roundToLong()).format()
         val notice = NotificationCompat.Builder(context, "setaside")
-            .setSmallIcon(android.R.drawable.stat_notify_more)
             .setContentTitle("Set aside $amount")
             .setContentText("From ${Money(parsed.amountMinor).format()} just received")
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
