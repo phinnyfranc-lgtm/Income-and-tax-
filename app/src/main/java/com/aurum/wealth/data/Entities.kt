@@ -70,3 +70,14 @@ data class Move(
     val waitingFor: String? = null,
     val product: String? = null
 )
+
+/** The share reserved from one receipt. batch 0 is the cycle still open. */
+@Entity(tableName = "reserves")
+data class Reserve(
+    @PrimaryKey val entryId: Long,
+    val incomeMinor: Long,
+    val amountMinor: Long,
+    val createdAt: Long,
+    val batch: Long = 0,
+    val allocated: Boolean = false
+)

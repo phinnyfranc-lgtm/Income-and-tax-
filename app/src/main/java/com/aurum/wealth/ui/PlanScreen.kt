@@ -1,6 +1,13 @@
 package com.aurum.wealth.ui
 
 import android.Manifest
+import java.time.format.DateTimeFormatter
+import java.time.Instant
+import com.aurum.wealth.engine.Pot
+import com.aurum.wealth.engine.Advisor
+import com.aurum.wealth.data.PotSync
+import androidx.room.withTransaction
+import androidx.compose.foundation.background
 import android.content.Intent
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -91,6 +98,7 @@ fun PlanScreen() {
     var showAssumptions by remember { mutableStateOf(false) }
     var showTax by remember { mutableStateOf(false) }
     var showResearch by remember { mutableStateOf(false) }
+    var confirmCancel by remember { mutableStateOf(false) }
     val state = rememberSetAside(version)
     val prefs = remember { setAsidePrefs(context) }
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -103,11 +111,8 @@ fun PlanScreen() {
     }
 
     fun choose(percent: Int) {
-        val edit = prefs.edit().putString("fraction", (percent / 100.0).toString())
-        if (!prefs.contains("startAt")) {
-            edit.putLong("startAt", LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
-        }
-        edit.apply()
+        prefs.edit().putString("fraction", (percent / 100.0).toString()).apply()
+        PotSync.activeFrom(context) // remembers the moment of switching on
         version++
         if (Build.VERSION.SDK_INT >= 33) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
@@ -117,17 +122,123 @@ fun PlanScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
         Spacer(Modifier.height(40.dp))
-        Label("YOUR ADVISER")
         if (percent == null) {
-            Text("Set aside ${state.suggested}% of what you receive.", style = MaterialTheme.typography.headlineSmall, color = Ivory.Primary)
-            Body("Worked out from your last 90 days of income and spending.")
+            Label("YOUR ADVISER")
+            Text("Set aside ${state.suggested}% of what you receive from now on.", style = MaterialTheme.typography.headlineSmall, color = Ivory.Primary)
+            Body("Suggested from your last 90 days. Money already received is not touched.")
             Link("ACCEPT ${state.suggested}%") { choose(state.suggested) }
         } else {
-            Text(Money(state.investOwed + state.taxOwed).format(), style = MaterialTheme.typography.displayMedium, color = Ivory.Primary)
-            Body("To set aside now, $percent% of income plus tax reserve. Your figures suggest ${state.suggested}%.")
+            Label("KEEP YOUR BALANCE AT OR ABOVE")
+            Text(Money(state.floorMinor).format(), style = MaterialTheme.typography.displayMedium, color = Ivory.Primary)
+            val balance = state.balanceMinor
+            val short = Pot.shortfall(state.floorMinor, balance)
+            if (balance == null) Body("No M-Pesa balance read yet.")
+            else if (short > 0) Text(
+                "M-Pesa holds ${Money(balance).format()}, ${Money(short).format()} below. Your next receipt should make this good first.",
+                style = MaterialTheme.typography.bodyMedium, color = Signal.Negative
+            )
+            else Body("M-Pesa holds ${Money(balance).format()}. Free to spend: ${Money(balance - state.floorMinor).format()}.")
+            val since = Instant.ofEpochMilli(state.activeFrom).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMM, HH:mm"))
+            Body("$percent% of each receipt since $since. Your figures suggest ${state.suggested}%.")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf(5, 10, 15, 20, 25, 30).forEach { p -> Link("$p%", p == percent) { choose(p) } }
+        }
+
+        if (percent != null) {
+            Spacer(Modifier.height(20.dp))
+            Label("THIS CYCLE")
+            val daysLeft = state.cycleStart?.let { ((it + Pot.CYCLE_MILLIS - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0) }
+            Text(
+                "${Money(state.openMinor).format()} of ${Money(state.targetMinor).format()}",
+                style = MaterialTheme.typography.headlineSmall, color = Ivory.Primary
+            )
+            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Ink.Hairline)) {
+                Box(Modifier.fillMaxWidth((state.openMinor.toFloat() / state.targetMinor).coerceIn(0f, 1f)).height(1.dp).background(Gold.Main))
+            }
+            Body(if (daysLeft == null) "Starts with your next receipt." else "Closes at the target or in $daysLeft days, then a new cycle starts.")
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                listOf(5_000L, 10_000L, 25_000L, 50_000L).forEach { k ->
+                    Link("${k / 1000}K", state.targetMinor == k * 100) {
+                        prefs.edit().putString("target", (k * 100).toString()).apply()
+                        version++
+                    }
+                }
+            }
+
+            // Idle money in M-Pesa earns nothing, so offer to hold the pot where it does.
+            val cash = state.research.market.mmf.let { Advisor.best(it, state.floorMinor) }
+            val unparked = state.floorMinor - state.taxOwed
+            if (cash != null && unparked >= 100_000L) {
+                Body("M-Pesa pays no interest. You can hold the reserved money in ${cash.name} until the cycle closes.")
+                Link("I MOVED ${Money(unparked).format()} THERE") {
+                    scope.launch {
+                        db.moves().insert(Move(instrumentId = "mmf", amountMinor = unparked, date = System.currentTimeMillis(), kind = "park", waitingFor = "pot", product = cash.name))
+                    }
+                }
+            }
+            if (state.parkedMinor > 0) Body("Already held for this purpose: ${Money(state.parkedMinor).format()}.")
+
+            if (state.readyMinor > 0) {
+                Spacer(Modifier.height(20.dp))
+                Label("READY TO INVEST, ${Money(state.readyMinor).format()}")
+                state.orders.forEach { order ->
+                    Rule()
+                    Column(Modifier.padding(vertical = 14.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(order.product, style = MaterialTheme.typography.bodyLarge, color = Ivory.Primary, modifier = Modifier.weight(1f))
+                            Text(Money(order.amountMinor).format(), style = MaterialTheme.typography.headlineSmall, color = Ivory.Primary)
+                        }
+                        Body(order.why)
+                    }
+                }
+                if (state.orders.isNotEmpty()) Link("I HAVE INVESTED THIS") {
+                    val orders = state.orders
+                    val release = minOf(state.parkedMinor, state.readyMinor)
+                    scope.launch {
+                        db.withTransaction {
+                            val now = System.currentTimeMillis()
+                            if (release > 0) db.moves().insert(Move(instrumentId = "mmf", amountMinor = -release, date = now, kind = "release", waitingFor = "pot"))
+                            orders.forEach {
+                                db.moves().insert(Move(instrumentId = it.instrumentId, amountMinor = it.amountMinor, date = now, kind = "setaside", waitingFor = it.waitingFor, product = it.product))
+                            }
+                            db.reserves().allocateClosed()
+                        }
+                    }
+                }
+            }
+            if (state.taxOwed > 0) {
+                Rule()
+                Column(Modifier.padding(vertical = 14.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Tax reserve, included above", style = MaterialTheme.typography.bodyLarge, color = Ivory.Primary)
+                        Text(Money(state.taxOwed).format(), style = MaterialTheme.typography.headlineSmall, color = Signal.Watch)
+                    }
+                    Link("I HAVE MOVED THE TAX ASIDE") {
+                        val amount = state.taxOwed
+                        scope.launch { db.moves().insert(Move(instrumentId = "tax", amountMinor = amount, date = System.currentTimeMillis(), kind = "tax")) }
+                    }
+                }
+            }
+            if (state.openMinor + state.readyMinor > 0) {
+                Link(if (confirmCancel) "TAP AGAIN TO RELEASE IT ALL" else "I HAD TO SPEND IT", active = false) {
+                    if (!confirmCancel) confirmCancel = true else {
+                        confirmCancel = false
+                        val parked = state.parkedMinor
+                        scope.launch {
+                            db.withTransaction {
+                                // Anything already parked stays yours and joins your ordinary savings.
+                                if (parked > 0) {
+                                    val now = System.currentTimeMillis()
+                                    db.moves().insert(Move(instrumentId = "mmf", amountMinor = -parked, date = now, kind = "release", waitingFor = "pot"))
+                                    db.moves().insert(Move(instrumentId = "mmf", amountMinor = parked, date = now, kind = "release"))
+                                }
+                                db.reserves().cancelAll()
+                            }
+                        }
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
         Question("When might you need this money?", listOf("Under 2 yrs", "2 to 5", "Longer"), state.horizon) {
@@ -143,45 +254,6 @@ fun PlanScreen() {
         notes(state).forEach {
             Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium, color = Ivory.Secondary)
-        }
-
-        if (percent != null) {
-            Spacer(Modifier.height(28.dp))
-            Label("DO THIS NOW")
-            state.orders.forEach { order ->
-                Rule()
-                Column(Modifier.padding(vertical = 14.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(order.product, style = MaterialTheme.typography.bodyLarge, color = Ivory.Primary, modifier = Modifier.weight(1f))
-                        Text(Money(order.amountMinor).format(), style = MaterialTheme.typography.headlineSmall, color = Ivory.Primary)
-                    }
-                    Body(order.why)
-                }
-            }
-            if (state.orders.isNotEmpty()) Link("I HAVE DONE THIS") {
-                val orders = state.orders
-                scope.launch {
-                    val now = System.currentTimeMillis()
-                    orders.forEach {
-                        db.moves().insert(Move(instrumentId = it.instrumentId, amountMinor = it.amountMinor, date = now, kind = "setaside", waitingFor = it.waitingFor, product = it.product))
-                    }
-                }
-            }
-            if (state.taxOwed > 0) {
-                Rule()
-                Column(Modifier.padding(vertical = 14.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Tax reserve", style = MaterialTheme.typography.bodyLarge, color = Ivory.Primary)
-                        Text(Money(state.taxOwed).format(), style = MaterialTheme.typography.headlineSmall, color = Signal.Watch)
-                    }
-                    Body("Keep it apart, for example in a money-market fund.")
-                    Link("I HAVE RESERVED THIS") {
-                        val amount = state.taxOwed
-                        scope.launch { db.moves().insert(Move(instrumentId = "tax", amountMinor = amount, date = System.currentTimeMillis(), kind = "tax")) }
-                    }
-                }
-            }
-            if (state.orders.isEmpty() && state.taxOwed == 0L) Body("Nothing to move. You are up to date.")
         }
 
         if (state.mix.isNotEmpty()) {

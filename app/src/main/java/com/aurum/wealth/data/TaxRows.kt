@@ -1,6 +1,7 @@
 package com.aurum.wealth.data
 
 import com.aurum.wealth.capture.matchKey
+import com.aurum.wealth.engine.Tax
 import com.aurum.wealth.engine.TaxHead
 import com.aurum.wealth.engine.TaxItem
 import java.time.Instant
@@ -18,4 +19,18 @@ fun taxItems(entries: List<LedgerEntry>, tags: List<TaxTag>, rules: List<TaxRule
             TaxItem(it, kotlin.math.abs(e.amountMinor), !tag?.invoiceNo.isNullOrBlank())
         }
     }
+}
+
+/** Tax arising from money received since [activeFrom] this year, less what you have already reserved. */
+fun taxReserveDue(
+    entries: List<LedgerEntry>, tags: List<TaxTag>, rules: List<TaxRule>, moves: List<Move>,
+    payMinor: Long, activeFrom: Long, year: Int
+): Long {
+    val all = Tax.estimate(taxItems(entries, tags, rules, year), payMinor).totalMinor
+    val earlier = Tax.estimate(taxItems(entries.filter { it.timestamp < activeFrom }, tags, rules, year), payMinor).totalMinor
+    val saved = moves.filter {
+        it.kind == "tax" && it.date >= activeFrom &&
+            Instant.ofEpochMilli(it.date).atZone(ZoneId.systemDefault()).year == year
+    }.sumOf { it.amountMinor }
+    return (all - earlier - saved).coerceAtLeast(0)
 }

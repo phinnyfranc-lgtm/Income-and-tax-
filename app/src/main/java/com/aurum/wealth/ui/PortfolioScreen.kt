@@ -60,7 +60,7 @@ fun PortfolioScreen() {
     val realTotal = invested.sumOf { value(it) / (1 + a.inflation).pow((now - it.date).coerceAtLeast(0) / (365.0 * 24 * 60 * 60 * 1000)) }
     val holdings = invested.groupBy { it.instrumentId }.mapValues { (_, list) -> list.sumOf { value(it) } }
         .filterValues { it >= 1 }.toList().sortedByDescending { it.second }
-    val waiting = invested.filter { it.waitingFor != null }.groupBy { it.waitingFor!! }
+    val waiting = invested.filter { it.waitingFor != null && it.waitingFor != "pot" }.groupBy { it.waitingFor!! }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
         Spacer(Modifier.height(40.dp))

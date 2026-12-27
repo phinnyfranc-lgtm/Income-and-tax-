@@ -11,29 +11,61 @@ import androidx.core.app.NotificationCompat
 import com.aurum.wealth.MainActivity
 import com.aurum.wealth.Money
 import com.aurum.wealth.data.AurumDatabase
-import kotlin.math.roundToLong
+import com.aurum.wealth.data.PotSync
+import com.aurum.wealth.data.taxReserveDue
+import com.aurum.wealth.engine.Pot
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 
-/** When money arrives, says how much of it to set aside. */
+/** After each message: what to keep, a warning if you dip below it, and when a batch is ready. */
 object SetAsideNotice {
     suspend fun income(context: Context, body: String) {
+        if (PotSync.rate(context) == null) return
+        val closed = PotSync.sync(context)
         val parsed = MpesaParser.parse(body) ?: return
-        if (parsed.amountMinor <= 0) return
-        val fraction = context.getSharedPreferences("aurum_setaside", Context.MODE_PRIVATE)
-            .getString("fraction", null)?.toDoubleOrNull() ?: return
-        val rule = AurumDatabase.get(context).rules().find(matchKey(parsed.counterparty, parsed.amountMinor))
-        if (rule == "Transfer") return
+        val db = AurumDatabase.get(context)
+        val reserves = db.reserves().observeAll().first()
+        val entries = db.ledger().observeAll().first()
+        val moves = db.moves().observeAll().first()
+        val year = LocalDate.now().year
+        val pay = context.getSharedPreferences("aurum_tax", Context.MODE_PRIVATE)
+            .getString("pay_$year", null)?.replace(",", "")?.toBigDecimalOrNull()?.movePointRight(2)?.toLong() ?: 0L
+        val tax = taxReserveDue(
+            entries, db.tax().observeTags().first(), db.tax().observeRules().first(), moves,
+            pay, PotSync.activeFrom(context), year
+        )
+        val parked = moves.filter { it.waitingFor == "pot" }.sumOf { it.amountMinor }.coerceAtLeast(0)
+        val floor = Pot.floor(reserves.filter { !it.allocated }.sumOf { it.amountMinor }, parked, tax)
+
+        val entry = entries.firstOrNull { it.reference == parsed.reference }
+        val reserved = reserves.firstOrNull { it.entryId == entry?.id }
+        if (reserved != null) {
+            post(context, 1, "Keep at least ${Money(floor).format()}", "${Money(reserved.amountMinor).format()} added from this receipt")
+        } else if (parsed.amountMinor < 0) {
+            val short = Pot.shortfall(floor, parsed.balanceMinor)
+            if (short > 0) post(context, 2, "Below your protected amount", "${Money(short).format()} under ${Money(floor).format()}")
+        }
+        if (closed) {
+            val ready = db.reserves().observeAll().first().filter { !it.allocated && it.batch > 0 }.sumOf { it.amountMinor }
+            post(context, 3, "${Money(ready).format()} is ready to invest", "Open Aurum to see where it should go")
+        }
+    }
+
+    private fun post(context: Context, id: Int, title: String, text: String) {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("setaside", "Set aside", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val amount = Money((parsed.amountMinor * fraction).roundToLong()).format()
-        val notice = NotificationCompat.Builder(context, "setaside")
-            .setContentTitle("Set aside $amount")
-            .setContentText("From ${Money(parsed.amountMinor).format()} just received")
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        manager.notify(parsed.reference.hashCode(), notice)
+        manager.notify(
+            id,
+            NotificationCompat.Builder(context, "setaside")
+                .setSmallIcon(android.R.drawable.stat_notify_more)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+        )
     }
 }

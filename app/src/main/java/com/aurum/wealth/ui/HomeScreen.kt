@@ -39,7 +39,7 @@ fun HomeScreen(onOpenPlan: () -> Unit = {}) {
     val monthStart = remember {
         LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
-    val month = entries.filter { it.timestamp >= monthStart && it.category != "Transfer" }
+    val month = entries.filter { it.timestamp >= monthStart && it.category !in com.aurum.wealth.engine.Pot.notIncome }
     val income = month.filter { it.amountMinor > 0 }.sumOf { it.amountMinor }
     val spending = -month.filter { it.amountMinor < 0 }.sumOf { it.amountMinor }
     val surplus = income - spending

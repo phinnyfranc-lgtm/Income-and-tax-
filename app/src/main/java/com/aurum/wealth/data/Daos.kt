@@ -108,3 +108,23 @@ interface MoveDao {
 
     @Delete suspend fun delete(move: Move)
 }
+
+@Dao
+interface ReserveDao {
+    @Query("SELECT * FROM reserves")
+    fun observeAll(): Flow<List<Reserve>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(reserve: Reserve)
+
+    @Delete suspend fun delete(reserve: Reserve)
+
+    @Query("UPDATE reserves SET batch = :batch WHERE batch = 0 AND allocated = 0")
+    suspend fun closeOpen(batch: Long)
+
+    @Query("UPDATE reserves SET allocated = 1 WHERE batch > 0 AND allocated = 0")
+    suspend fun allocateClosed()
+
+    @Query("UPDATE reserves SET allocated = 1 WHERE allocated = 0")
+    suspend fun cancelAll()
+}
