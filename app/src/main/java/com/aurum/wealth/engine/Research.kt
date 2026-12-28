@@ -70,8 +70,27 @@ object Research {
             val funds = read(rows, name, rate, min, listOf(fee, out))
             if (column(h, "USD") >= 0) usd = funds else if (kes.isEmpty()) kes = funds
         }
-        return kes to usd
+        if (usd.isEmpty()) usd = dollarRows(html).ifEmpty { dollarText(html) }
+        return kes.filterNot { isDollar(it.name) } to usd
     }
+
+    private fun isDollar(name: String) = name.contains("USD", true) || name.contains("Dollar", true)
+
+    /** Any table row naming a dollar fund, whatever the headings say. */
+    private fun dollarRows(html: String): List<Fund> = tables(html).flatten().mapNotNull { row ->
+        val name = row.firstOrNull { isDollar(it) && (it.contains("MMF", true) || it.contains("Fund", true)) && it.length < 60 }
+            ?: return@mapNotNull null
+        val gross = row.firstNotNullOfOrNull { percent(it) } ?: return@mapNotNull null
+        Fund(name, gross, null)
+    }.distinctBy { it.name }
+
+    /** Last resort for layouts built without tables. */
+    private fun dollarText(html: String): List<Fund> =
+        Regex("([A-Z][A-Za-z&' -]{1,40}?(?:USD MMF|Dollar MMF|Dollar Fund))[^%]{0,90}?([0-9]{1,2}\\.[0-9]{1,2})\\s*%")
+            .findAll(text(html)).mapNotNull { m ->
+                val gross = m.groupValues[2].toDouble() / 100
+                if (gross in 0.005..0.15) Fund(m.groupValues[1].trim(), gross, null) else null
+            }.distinctBy { it.name }.toList()
 
     fun fixedIncome(html: String): List<Fund> {
         for (rows in tables(html)) {

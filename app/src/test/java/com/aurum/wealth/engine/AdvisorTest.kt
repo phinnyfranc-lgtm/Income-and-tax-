@@ -57,6 +57,17 @@ class AdvisorTest {
         assertNull(Advisor.nextTarget(0, 0, emptyMap(), emptyList(), market))
     }
 
+    @Test fun readsDollarFundsWithOrWithoutHeadings() {
+        val head = "<table><thead><tr><th>#</th><th>Fund</th><th>Manager</th><th><button>Gross yield</button></th><th>Net</th><th>USD 10,000 earns</th><th>Minimum</th></tr></thead>" +
+            "<tbody><tr><td>1</td><td>Etica USD MMF</td><td>Etica Capital</td><td>6.45%</td><td>5.46%</td><td>546</td><td>100</td></tr></tbody></table>"
+        assertEquals(1L, Research.moneyMarket(funds + head).second.size.toLong())
+        val bare = "<table><tr><td>x</td><td>y</td></tr><tr><td>Cytonn USD MMF</td><td>6.30%</td></tr></table>"
+        assertEquals(1L, Research.moneyMarket(bare).second.size.toLong())
+        val noTable = "<ul><li><b>Nabo USD MMF</b> Nabo Capital <span>6.04%</span></li></ul>"
+        assertEquals(1L, Research.moneyMarket(noTable).second.size.toLong())
+        assertEquals(2L, Research.moneyMarket(funds + head).first.size.toLong())
+    }
+
     @Test fun profileAndRate() {
         assertTrue(Advisor.profile(0, 2) == Profile.Conservative)
         assertTrue(Advisor.profile(2, 1) == Profile.Growth)

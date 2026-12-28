@@ -53,7 +53,9 @@ fun HomeScreen(onOpenPlan: () -> Unit = {}) {
     val hasSamples = entries.any { it.source == "sample" }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(24.dp))
+        BrandHeader()
+        Spacer(Modifier.height(28.dp))
         Text("TRACKED BALANCE", style = MaterialTheme.typography.labelSmall, color = Ivory.Secondary)
         Spacer(Modifier.height(8.dp))
         Text(Money(balance).format(), style = MaterialTheme.typography.displayMedium, color = Ivory.Primary)

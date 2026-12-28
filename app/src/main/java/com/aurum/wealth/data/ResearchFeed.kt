@@ -32,6 +32,23 @@ object ResearchFeed {
             Fund("Etica MMF", 0.103, 100), Fund("Old Mutual MMF", 0.102, 1000), Fund("Jubilee MMF", 0.101, 100),
             Fund("SanlamAllianz MMF", 0.097, 2500), Fund("KCB MMF", 0.095, 5000), Fund("CIC MMF", 0.084, 5000)
         ),
+        usd = listOf(
+            Fund("Etica USD MMF", 0.0645, null, "Published 1 November 2026"),
+            Fund("Cytonn USD MMF", 0.063, null, "Published 1 November 2026"),
+            Fund("Lofty-Corban USD MMF", 0.0619, null, "Published 1 November 2026"),
+            Fund("Nabo USD MMF", 0.0604, null, "Published 1 November 2026"),
+            Fund("Dry Associates USD MMF", 0.0543, null, "Published 1 November 2026"),
+            Fund("Old Mutual Dollar MMF", 0.051, null, "Published 1 November 2026"),
+            Fund("Kuza USD MMF", 0.0505, null, "Published 1 November 2026"),
+            Fund("Jubilee USD MMF", 0.049, null, "Published 1 November 2026"),
+            Fund("Sanlam USD MMF", 0.048, null, "Published 1 November 2026"),
+            Fund("KCB USD MMF", 0.0471, null, "Published 1 November 2026"),
+            Fund("CPF USD MMF", 0.045, null, "Published 1 November 2026"),
+            Fund("Britam USD MMF", 0.0425, null, "Published 1 November 2026"),
+            Fund("CIC Dollar MMF", 0.0421, null, "Published 1 November 2026"),
+            Fund("Orient Dollar MMF", 0.0335, null, "Published 1 November 2026"),
+            Fund("Absa Dollar MMF", 0.0335, null, "Published 1 November 2026")
+        ),
         fixed = listOf(
             Fund("Etica Fixed Income Fund", 0.1227, 100, "No lock-in"), Fund("Kuza Fixed Income Fund", 0.1126, 1000, "3-month lock-in"),
             Fund("Madison Fixed Income Fund", 0.1117, 5000, "3-month lock-in"), Fund("Jubilee Fixed Income Fund", 0.111, 100, "No lock-in")
@@ -49,7 +66,7 @@ object ResearchFeed {
         val money = page("mmf")?.let { Research.moneyMarket(it) }
         val market = Market(
             mmf = money?.first?.ifEmpty { null } ?: seed.mmf,
-            usd = money?.second ?: emptyList(),
+            usd = money?.second?.ifEmpty { null } ?: seed.usd,
             fixed = page("fixed")?.let { Research.fixedIncome(it) }?.ifEmpty { null } ?: seed.fixed,
             saccos = page("sacco")?.let { Research.saccos(it) }?.ifEmpty { null } ?: seed.saccos,
             shares = shareCodes.mapNotNull { code -> page(code)?.let { Research.share(code, it) } }

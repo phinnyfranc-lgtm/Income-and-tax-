@@ -92,7 +92,7 @@ fun TaxScreen(onClose: () -> Unit) {
     val shown = if (untaggedOnly) rows.filter { it.head == null } else rows
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        LazyColumn(Modifier.fillMaxSize().background(Ink.Base).padding(horizontal = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().aurumBackdrop().padding(horizontal = 24.dp)) {
             item {
                 Spacer(Modifier.height(32.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

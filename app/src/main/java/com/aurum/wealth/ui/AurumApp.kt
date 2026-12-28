@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.aurum.wealth.ui.theme.Gold
 import com.aurum.wealth.ui.theme.Ink
@@ -32,27 +33,29 @@ private val tabs = listOf("Home", "Flow", "Plan", "Portfolio", "Vault")
 fun AurumApp() {
     var selected by remember { mutableIntStateOf(0) }
     var adding by remember { mutableStateOf(false) }
-    Scaffold(
-        containerColor = Ink.Base,
-        bottomBar = { TabBar(selected) { selected = it } }
-    ) { inner ->
-        Box(Modifier.padding(inner).fillMaxSize()) {
-            when (selected) {
-                0 -> HomeScreen { selected = 2 }
-                1 -> FlowScreen()
-                2 -> PlanScreen()
-                3 -> PortfolioScreen()
-                else -> VaultScreen()
-            }
-            if (selected <= 1) {
-                Text(
-                    "+ ADD",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Ivory.Primary,
-                    modifier = Modifier.align(Alignment.TopEnd)
-                        .clickable { adding = true }
-                        .padding(24.dp)
-                )
+    Box(Modifier.fillMaxSize().aurumBackdrop()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = { TabBar(selected) { selected = it } }
+        ) { inner ->
+            Box(Modifier.padding(inner).fillMaxSize()) {
+                when (selected) {
+                    0 -> HomeScreen { selected = 2 }
+                    1 -> FlowScreen()
+                    2 -> PlanScreen()
+                    3 -> PortfolioScreen()
+                    else -> VaultScreen()
+                }
+                if (selected <= 1) {
+                    Text(
+                        "+ ADD",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Ivory.Primary,
+                        modifier = Modifier.align(Alignment.TopEnd)
+                            .clickable { adding = true }
+                            .padding(24.dp)
+                    )
+                }
             }
         }
     }
@@ -61,19 +64,21 @@ fun AurumApp() {
 
 @Composable
 private fun TabBar(selected: Int, onSelect: (Int) -> Unit) {
-    Column(Modifier.background(Ink.Base)) {
+    Column(Modifier.background(Ink.Base.copy(alpha = 0.94f))) {
         HorizontalDivider(color = Ink.Hairline, thickness = 0.5.dp)
         Row(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 18.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             tabs.forEachIndexed { i, name ->
-                Text(
-                    name.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (i == selected) Gold.Main else Ivory.Tertiary,
+                val color = if (i == selected) Gold.Main else Ivory.Tertiary
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.clickable(interactionSource = null, indication = null) { onSelect(i) }
-                )
+                ) {
+                    TabIcon(i, color)
+                    Text(name.uppercase(), style = MaterialTheme.typography.labelSmall, color = color, modifier = Modifier.padding(top = 6.dp))
+                }
             }
         }
     }

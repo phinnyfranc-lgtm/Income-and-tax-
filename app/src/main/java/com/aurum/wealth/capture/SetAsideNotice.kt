@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import com.aurum.wealth.MainActivity
 import com.aurum.wealth.Money
+import com.aurum.wealth.R
 import com.aurum.wealth.data.AurumDatabase
 import com.aurum.wealth.data.PotSync
 import com.aurum.wealth.data.taxReserveDue
@@ -59,7 +60,7 @@ object SetAsideNotice {
         manager.notify(
             id,
             NotificationCompat.Builder(context, "setaside")
-                .setSmallIcon(android.R.drawable.stat_notify_more)
+                .setSmallIcon(R.drawable.ic_stat_aurum)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

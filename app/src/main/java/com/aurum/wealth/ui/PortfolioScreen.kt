@@ -89,10 +89,12 @@ fun PortfolioScreen() {
         }
 
         if (holdings.isEmpty()) Body("Nothing recorded yet. Amounts you confirm under Plan appear here, and you can add what you already hold.")
-        holdings.forEach { (id, v) ->
+        AllocationBar(holdings.map { it.second.toFloat() })
+        holdings.forEachIndexed { index, (id, v) ->
             Rule()
             Column(Modifier.padding(vertical = 14.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Dot(index)
                     Text(names[id] ?: id, style = MaterialTheme.typography.bodyLarge, color = Ivory.Primary, modifier = Modifier.weight(1f))
                     Text(Money(v.roundToLong()).format(), style = MaterialTheme.typography.bodyLarge, color = Ivory.Primary)
                 }

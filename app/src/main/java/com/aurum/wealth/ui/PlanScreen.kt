@@ -121,7 +121,9 @@ fun PlanScreen() {
     val answered = state.horizon >= 0 && state.fall >= 0
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(24.dp))
+        BrandHeader()
+        Spacer(Modifier.height(28.dp))
         if (percent == null) {
             Label("YOUR ADVISER")
             Text("Set aside ${state.suggested}% of what you receive from now on.", style = MaterialTheme.typography.headlineSmall, color = Ivory.Primary)
@@ -150,17 +152,13 @@ fun PlanScreen() {
             Label("THIS CYCLE")
             val daysLeft = state.cycleStart?.let { ((it + Pot.CYCLE_MILLIS - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0) }
             val target = state.target
-            Text(
-                if (target == null) "${Money(state.openMinor).format()} reserved"
-                else "${Money(state.openMinor).format()} of ${Money(target.amountMinor).format()}",
-                style = MaterialTheme.typography.headlineSmall, color = Ivory.Primary
-            )
-            // The line shows progress to the target, or time passed when there is none.
+            // The dial shows progress to the target, or time passed when there is none.
             val progress = if (target != null) state.openMinor.toFloat() / target.amountMinor.coerceAtLeast(1L)
             else daysLeft?.let { 1f - it / 30f } ?: 0f
-            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Ink.Hairline)) {
-                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(1.dp).background(Gold.Main))
-            }
+            Dial(
+                progress, Money(state.openMinor).format(),
+                if (target == null) "reserved" else "of ${Money(target.amountMinor).format()}"
+            )
             Body(
                 when {
                     target != null && daysLeft != null -> "What it takes to ${target.purpose}. Closes when reached, or in $daysLeft days."
@@ -263,9 +261,11 @@ fun PlanScreen() {
         if (state.mix.isNotEmpty()) {
             Spacer(Modifier.height(28.dp))
             Label("TARGET MIX")
-            state.mix.forEach {
+            AllocationBar(state.mix.map { it.weight.toFloat() })
+            state.mix.forEachIndexed { index, it ->
                 Rule()
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Dot(index)
                     Text(it.name, style = MaterialTheme.typography.bodyMedium, color = Ivory.Secondary, modifier = Modifier.weight(1f))
                     Text("${(it.weight * 100).roundToLong()}%  ·  ${pct(it.net)}", style = MaterialTheme.typography.bodyMedium, color = Ivory.Primary)
                 }
