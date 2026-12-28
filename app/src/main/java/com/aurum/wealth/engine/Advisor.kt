@@ -61,6 +61,9 @@ object Advisor {
             .maxByOrNull { it.net }
     }
 
+    /** When none can be joined with this amount, the one with the lowest minimum. */
+    private fun easiest(funds: List<Fund>) = funds.minByOrNull { it.minimumKes ?: 0 }
+
     private fun government(a: Assumptions) = a.instruments
         .filter { (it.id == "tbond" || it.id == "infra") && it.grossYield > 0 }.maxByOrNull { it.netNominal }
 
@@ -69,7 +72,7 @@ object Advisor {
     /** The target mix, with anything that loses to inflation moved into the best safe option. */
     fun mix(profile: Profile, m: Market, a: Assumptions, inflation: Double, amountMinor: Long): List<Allocation> {
         val list = mutableListOf<Allocation>()
-        best(m.mmf, amountMinor)?.let { list += Allocation("mmf", it.name, profile.cash, it.net, 0.01) }
+        (best(m.mmf, amountMinor) ?: easiest(m.mmf))?.let { list += Allocation("mmf", it.name, profile.cash, it.net, 0.01) }
         best(m.fixed, amountMinor)?.let { list += Allocation("fif", it.name, profile.income, it.net, 0.05) }
         government(a)?.let { list += Allocation(it.id, it.name, profile.govt, it.netNominal, 0.03) }
         m.saccos.firstOrNull()?.let { list += Allocation("sacco", "${it.name} SACCO", profile.sacco, it.net, 0.02) }
@@ -128,13 +131,16 @@ object Advisor {
 
     fun orders(
         amountMinor: Long, emergencyHeld: Long, emergencyTarget: Long,
-        profile: Profile, m: Market, a: Assumptions, inflation: Double
+        profile: Profile, m: Market, a: Assumptions, inflation: Double,
+        broker: String = "", brokerFee: Double = BROKER_FEE
     ): List<Order> {
         if (amountMinor <= 0) return emptyList()
-        val cash = best(m.mmf, amountMinor) ?: return emptyList()
+        val cash = best(m.mmf, amountMinor) ?: easiest(m.mmf) ?: return emptyList()
+        val tooSmall = (cash.minimumKes ?: 0) * 100 > maxOf(amountMinor, 100_000L)
+        val note = if (tooSmall) " Its minimum to open is KES ${String.format(Locale.US, "%,d", cash.minimumKes)}." else ""
         val out = mutableListOf<Order>()
         val emergency = minOf((emergencyTarget - emergencyHeld).coerceAtLeast(0), amountMinor)
-        if (emergency > 0) out += Order("mmf", cash.name, emergency, "Emergency fund first. ${why(cash.net, inflation)}")
+        if (emergency > 0) out += Order("mmf", cash.name, emergency, "Emergency fund first. ${why(cash.net, inflation)}$note")
         val rest = amountMinor - emergency
         if (rest <= 0) return out
         val mix = mix(profile, m, a, inflation, rest)
@@ -154,12 +160,12 @@ object Advisor {
                     if (amount >= SHARE_MINIMUM) {
                         val each = amount / picks.size
                         for (p in picks) {
-                            val quantity = floor(each * (1 - BROKER_FEE) / (p.share.price * 100)).toLong()
+                            val quantity = floor(each * (1 - brokerFee) / (p.share.price * 100)).toLong()
                             if (quantity < 1) continue
-                            val cost = (quantity * p.share.price * 100 * (1 + BROKER_FEE)).roundToLong()
+                            val cost = (quantity * p.share.price * 100 * (1 + brokerFee)).roundToLong()
                             spent += cost
                             out += Order("shares", "${p.share.code} x $quantity", cost,
-                                "${p.share.name} at KES ${p.share.price}. P/E ${String.format(Locale.US, "%.1f", p.share.pe)}, dividend ${pct(p.share.dividendYield)}. Includes about 2% fees.")
+                                "${p.share.name} at KES ${p.share.price}. P/E ${String.format(Locale.US, "%.1f", p.share.pe)}, dividend ${pct(p.share.dividendYield)}. Includes ${pct(brokerFee)} fees.${if (broker.isBlank()) "" else " Buy through $broker."}")
                         }
                     }
                     if (amount - spent > 0) out += Order("mmf", cash.name, amount - spent, "Held for your next share purchase", "shares")

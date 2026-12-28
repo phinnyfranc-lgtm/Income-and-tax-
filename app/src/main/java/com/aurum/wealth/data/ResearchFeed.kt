@@ -15,7 +15,7 @@ data class Snapshot(val market: Market, val status: String)
 
 /** Weekly research: reads public comparison and company pages. Sends nothing about you. */
 object ResearchFeed {
-    private val shareCodes = listOf(
+    val shareCodes = listOf(
         "SCOM", "EQTY", "KCB", "COOP", "ABSA", "NCBA", "IMH", "DTK", "SCBK", "SBIC",
         "EABL", "BAT", "KEGN", "KPLC", "JUB", "NSE", "TOTL", "BKG", "CIC", "BRIT"
     )

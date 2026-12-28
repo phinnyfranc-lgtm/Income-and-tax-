@@ -11,6 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.aurum.wealth.Money
+import com.aurum.wealth.engine.Market
+import com.aurum.wealth.engine.Choices
+import com.aurum.wealth.data.ChoiceStore
 import com.aurum.wealth.data.figures
 import com.aurum.wealth.engine.CycleTarget
 import com.aurum.wealth.ui.theme.Signal
@@ -59,7 +62,9 @@ data class SetAsideState(
     val inputs: PlanInputs,
     val personal: PersonalInflation?,
     val planningRate: Double,
-    val research: Snapshot
+    val research: Snapshot,
+    val choices: Choices,
+    val market: Market
 )
 
 /** The advisor's file on you, rebuilt from the ledger. Bump [version] after settings or research change. */
@@ -75,6 +80,9 @@ fun rememberSetAside(version: Int): SetAsideState {
     LaunchedEffect(entries, version) { PotSync.sync(context) }
     val research by produceState(ResearchFeed.starting, version) { value = ResearchFeed.load(context) }
     val inputs = remember(version) { PlanSettings.load(context) }
+    val choices = remember(version) { ChoiceStore.load(context) }
+    // Everything suggested comes from your own list; the Research screen still shows the whole market.
+    val market = choices.apply(research.market)
     val prefs = remember { setAsidePrefs(context) }
     val fraction = remember(version) { prefs.getString("fraction", null)?.toDoubleOrNull() }
     val horizon = remember(version) { prefs.getInt("horizon", -1) }
@@ -85,7 +93,7 @@ fun rememberSetAside(version: Int): SetAsideState {
     val unallocated = reserves.filter { !it.allocated }
     val open = unallocated.filter { it.batch == 0L }
     val ready = unallocated.filter { it.batch > 0L }.sumOf { it.amountMinor }
-    val f = figures(entries, moves, inputs, research.market, profile, ready)
+    val f = figures(entries, moves, inputs, market, profile, ready)
 
     val year = LocalDate.now().year
     val pay = context.getSharedPreferences("aurum_tax", Context.MODE_PRIVATE)
@@ -102,8 +110,8 @@ fun rememberSetAside(version: Int): SetAsideState {
         fraction, Advisor.suggestedRate(f.recentIncome, f.spending), horizon, fall, profile,
         activeFrom, open.sumOf { it.amountMinor }, open.minOfOrNull { it.createdAt }, f.target,
         ready, parked, floor, balance, taxOwed,
-        Advisor.orders(ready, f.emergencyHeld, f.emergencyTarget, profile, research.market, inputs.assumptions, f.planningRate),
-        f.mix, f.emergencyHeld, f.emergencyTarget, f.emergencyMonths, f.monthlyIncome, inputs, f.personal, f.planningRate, research
+        Advisor.orders(ready, f.emergencyHeld, f.emergencyTarget, profile, market, inputs.assumptions, f.planningRate, choices.broker, choices.brokerFee),
+        f.mix, f.emergencyHeld, f.emergencyTarget, f.emergencyMonths, f.monthlyIncome, inputs, f.personal, f.planningRate, research, choices, market
     )
 }
 

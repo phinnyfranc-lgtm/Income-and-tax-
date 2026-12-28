@@ -57,7 +57,7 @@ object PotSync {
         if (!ready) {
             val figures = figures(
                 db.ledger().observeAll().first(), db.moves().observeAll().first(), PlanSettings.load(context),
-                ResearchFeed.load(context).market, profile(context), all.filter { it.batch > 0L }.sumOf { it.amountMinor }
+                ChoiceStore.load(context).apply(ResearchFeed.load(context).market), profile(context), all.filter { it.batch > 0L }.sumOf { it.amountMinor }
             )
             ready = Pot.isReady(total, started, now, figures.target?.amountMinor)
         }

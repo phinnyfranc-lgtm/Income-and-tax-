@@ -68,6 +68,27 @@ class AdvisorTest {
         assertEquals(2L, Research.moneyMarket(funds + head).first.size.toLong())
     }
 
+    @Test fun suggestionsStayWithinYourProviders() {
+        val wide = market.copy(saccos = listOf(Fund("Tower SACCO", 0.13, null), Fund("Stima DT", 0.11, null)))
+        val mine = Choices(mmf = setOf("big mmf"), saccos = setOf("Stima DT SACCO"))
+        val allowed = mine.apply(wide)
+        assertTrue(allowed.mmf.single().name == "Big MMF")
+        assertTrue(allowed.saccos.single().name == "Stima DT")
+        assertTrue(Choices(noSacco = true).apply(wide).saccos.isEmpty())
+        // Its minimum is above the amount, yet your choice is kept and the minimum is stated.
+        val orders = Advisor.orders(300_000L, 0, 100_000L, Profile.Balanced, allowed, a, 0.076)
+        assertEquals(300_000L, orders.sumOf { it.amountMinor })
+        assertTrue(orders.filter { it.instrumentId == "mmf" }.all { it.product == "Big MMF" })
+        assertTrue(orders.first().why.contains("minimum to open"))
+        assertTrue(Choices(mmf = setOf("No Such Fund")).warnings(wide).isNotEmpty())
+    }
+
+    @Test fun brokerAndFeeAppearOnShareOrders() {
+        val orders = Advisor.orders(40_000_000L, 0, 0, Profile.Growth, market, a, 0.076, "My Broker", 0.015)
+        val share = orders.first { it.instrumentId == "shares" }
+        assertTrue(share.why.contains("1.5% fees") && share.why.contains("My Broker"))
+    }
+
     @Test fun profileAndRate() {
         assertTrue(Advisor.profile(0, 2) == Profile.Conservative)
         assertTrue(Advisor.profile(2, 1) == Profile.Growth)

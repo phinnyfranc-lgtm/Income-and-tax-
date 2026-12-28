@@ -83,6 +83,7 @@ private fun notes(s: SetAsideState): List<String> {
             if (real >= margin) "That meets your margin." else "That is short of your ${pct(margin)} margin, so save more or give it longer."
         out += "Debt costing more than ${pct(net)} a year should be cleared before investing."
     }
+    out += s.choices.warnings(s.research.market)
     out += "A registered pension can reduce taxable employment pay. Ask your scheme for the current monthly limit."
     if (s.mix.any { it.id == "sacco" }) out += "SACCO deposits are locked until you leave the SACCO. Only use money you will not need."
     return out
@@ -98,6 +99,7 @@ fun PlanScreen() {
     var showAssumptions by remember { mutableStateOf(false) }
     var showTax by remember { mutableStateOf(false) }
     var showResearch by remember { mutableStateOf(false) }
+    var showChoices by remember { mutableStateOf(false) }
     var confirmCancel by remember { mutableStateOf(false) }
     val state = rememberSetAside(version)
     val prefs = remember { setAsidePrefs(context) }
@@ -169,7 +171,7 @@ fun PlanScreen() {
             )
 
             // Idle money in M-Pesa earns nothing, so offer to hold the pot where it does.
-            val cash = state.research.market.mmf.let { Advisor.best(it, state.floorMinor) }
+            val cash = Advisor.best(state.market.mmf, state.floorMinor)
             val unparked = state.floorMinor - state.taxOwed
             if (cash != null && unparked >= 100_000L) {
                 Body("M-Pesa pays no interest. You can hold the reserved money in ${cash.name} until the cycle closes.")
@@ -184,6 +186,7 @@ fun PlanScreen() {
             if (state.readyMinor > 0) {
                 Spacer(Modifier.height(20.dp))
                 Label("READY TO INVEST, ${Money(state.readyMinor).format()}")
+                if (state.orders.isEmpty()) Body("Nothing on your list can take this money. Change it under My funds, SACCOs and broker below.")
                 state.orders.forEach { order ->
                     Rule()
                     Column(Modifier.padding(vertical = 14.dp)) {
@@ -281,6 +284,7 @@ fun PlanScreen() {
             Link("TAX YEAR") { showTax = true }
             Link("ASSUMPTIONS") { showAssumptions = true }
         }
+        Link("MY FUNDS, SACCOS AND BROKER") { showChoices = true }
         Link("SHARE THIS ADVICE") {
             val text = buildString {
                 appendLine("Aurum advice, ${LocalDate.now()}")
@@ -294,6 +298,7 @@ fun PlanScreen() {
         Body("Screened from public data by fixed rules. Not licensed investment advice. Confirm a yield or price with the provider before you pay.")
         Spacer(Modifier.height(24.dp))
     }
+    if (showChoices) ChoicesScreen(state.research.market) { showChoices = false; version++ }
     if (showTax) TaxScreen { showTax = false; version++ }
     if (showAssumptions) AssumptionsDialog(state.inputs) { showAssumptions = false; version++ }
     if (showResearch) ResearchScreen(state, onRefreshed = { version++ }) { showResearch = false }

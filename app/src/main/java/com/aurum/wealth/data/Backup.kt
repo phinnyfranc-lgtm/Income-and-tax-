@@ -10,7 +10,7 @@ import org.json.JSONObject
 /** Everything you have entered or decided, as one document. Encrypted before it leaves the app. */
 object Backup {
     private val tables = listOf("accounts", "ledger", "category_rules", "unread_messages", "goals", "tax_tags", "tax_rules", "moves", "reserves")
-    private val preferenceFiles = listOf("aurum_setaside", "aurum_overrides", "aurum_tax", "aurum_state")
+    private val preferenceFiles = listOf("aurum_setaside", "aurum_overrides", "aurum_tax", "aurum_state", "aurum_choices")
 
     fun export(context: Context, db: AurumDatabase): String {
         val root = JSONObject().put("version", 8)
