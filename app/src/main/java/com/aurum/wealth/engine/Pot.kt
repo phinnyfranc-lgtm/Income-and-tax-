@@ -10,9 +10,9 @@ object Pot {
 
     fun share(incomeMinor: Long, rate: Double): Long = (incomeMinor * rate).roundToLong()
 
-    /** A cycle closes when it reaches the target or is 30 days old, whichever comes first. */
-    fun isReady(openMinor: Long, startedAt: Long, now: Long, targetMinor: Long): Boolean =
-        openMinor > 0 && (openMinor >= targetMinor || now - startedAt >= CYCLE_MILLIS)
+    /** A cycle closes when it covers the next purchase, or after 30 days. Without a target, time alone. */
+    fun isReady(openMinor: Long, startedAt: Long, now: Long, targetMinor: Long?): Boolean =
+        openMinor > 0 && ((targetMinor != null && openMinor >= targetMinor) || now - startedAt >= CYCLE_MILLIS)
 
     /** What the balance should not go below: reserved money not yet parked elsewhere, plus tax. */
     fun floor(reservedMinor: Long, parkedMinor: Long, taxMinor: Long): Long =

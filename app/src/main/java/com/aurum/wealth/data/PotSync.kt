@@ -10,13 +10,10 @@ import kotlinx.coroutines.sync.withLock
 /** Keeps one reservation per new receipt and closes cycles. Safe to run as often as you like. */
 object PotSync {
     private val lock = Mutex()
-    const val DEFAULT_TARGET = 1_000_000L // KES 10,000
 
     fun prefs(context: Context) = context.getSharedPreferences("aurum_setaside", Context.MODE_PRIVATE)
 
     fun rate(context: Context): Double? = prefs(context).getString("fraction", null)?.toDoubleOrNull()
-
-    fun target(context: Context): Long = prefs(context).getString("target", null)?.toLongOrNull() ?: DEFAULT_TARGET
 
     /** The moment the method was switched on. Nothing received before it is ever reserved. */
     fun activeFrom(context: Context): Long {
@@ -50,9 +47,20 @@ object PotSync {
             if (!r.allocated && (e == null || e.category in Pot.notIncome)) db.reserves().delete(r)
         }
 
-        val open = db.reserves().observeAll().first().filter { !it.allocated && it.batch == 0L }
+        val all = db.reserves().observeAll().first().filter { !it.allocated }
+        val open = all.filter { it.batch == 0L }
+        if (open.isEmpty()) return@withLock false
         val now = System.currentTimeMillis()
-        val ready = Pot.isReady(open.sumOf { it.amountMinor }, open.minOfOrNull { it.createdAt } ?: now, now, target(context))
+        val started = open.minOf { it.createdAt }
+        val total = open.sumOf { it.amountMinor }
+        var ready = Pot.isReady(total, started, now, null)
+        if (!ready) {
+            val figures = figures(
+                db.ledger().observeAll().first(), db.moves().observeAll().first(), PlanSettings.load(context),
+                ResearchFeed.load(context).market, profile(context), all.filter { it.batch > 0L }.sumOf { it.amountMinor }
+            )
+            ready = Pot.isReady(total, started, now, figures.target?.amountMinor)
+        }
         if (ready) db.reserves().closeOpen(now)
         ready
     }

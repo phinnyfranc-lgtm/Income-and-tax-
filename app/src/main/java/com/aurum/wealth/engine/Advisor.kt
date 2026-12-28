@@ -22,6 +22,8 @@ data class Order(
     val why: String, val waitingFor: String? = null
 )
 
+data class CycleTarget(val amountMinor: Long, val purpose: String)
+
 data class Allocation(val id: String, val name: String, val weight: Double, val net: Double, val volatility: Double)
 
 /** The advisor's routine: safety first, then spread by risk profile across what beats inflation. */
@@ -86,6 +88,43 @@ object Advisor {
 
     private fun why(net: Double, inflation: Double) =
         "${pct(net)} after tax, ${String.format(Locale.US, "%+.1f", ((1 + net) / (1 + inflation) - 1) * 100)}% over inflation"
+
+    /**
+     * How much the open cycle needs before the next real purchase can happen: the safety net first,
+     * then whichever of shares or a bond is closest. Null means nothing needs a set amount.
+     */
+    fun nextTarget(
+        emergencyHeld: Long, emergencyTarget: Long, waiting: Map<String, Long>,
+        mix: List<Allocation>, m: Market
+    ): CycleTarget? {
+        val gap = emergencyTarget - emergencyHeld
+        if (gap > 0) {
+            val minimum = (best(m.mmf, gap)?.minimumKes ?: 0) * 100
+            return CycleTarget(maxOf(gap, minimum), "fill your safety net")
+        }
+        return mix.mapNotNull { part ->
+            val needed: Long
+            val purpose: String
+            when (part.id) {
+                "tbond", "infra" -> {
+                    needed = SetAside.BOND_MINIMUM
+                    purpose = "buy a ${part.name}"
+                }
+                "shares" -> {
+                    val picks = Research.shortlist(m.shares)
+                    if (picks.isEmpty()) return@mapNotNull null
+                    val oneOfEach = (picks.size * picks.maxOf { it.share.price } * 100 * (1 + BROKER_FEE)).roundToLong()
+                    needed = maxOf(SHARE_MINIMUM, oneOfEach)
+                    purpose = "buy your shortlisted shares"
+                }
+                else -> return@mapNotNull null
+            }
+            if (part.weight <= 0) return@mapNotNull null
+            // Money already waiting for this purchase counts towards it.
+            val short = needed - (waiting[part.id] ?: 0L).coerceAtLeast(0) % needed
+            CycleTarget(kotlin.math.ceil(short / part.weight).toLong(), purpose)
+        }.minByOrNull { it.amountMinor }
+    }
 
     fun orders(
         amountMinor: Long, emergencyHeld: Long, emergencyTarget: Long,

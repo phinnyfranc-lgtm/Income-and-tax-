@@ -142,29 +142,33 @@ fun PlanScreen() {
             Body("$percent% of each receipt since $since. Your figures suggest ${state.suggested}%.")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(5, 10, 15, 20, 25, 30).forEach { p -> Link("$p%", p == percent) { choose(p) } }
+            listOf(5, 10, 15, 20, 25, 30, 50).forEach { p -> Link("$p%", p == percent) { choose(p) } }
         }
 
         if (percent != null) {
             Spacer(Modifier.height(20.dp))
             Label("THIS CYCLE")
             val daysLeft = state.cycleStart?.let { ((it + Pot.CYCLE_MILLIS - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0) }
+            val target = state.target
             Text(
-                "${Money(state.openMinor).format()} of ${Money(state.targetMinor).format()}",
+                if (target == null) "${Money(state.openMinor).format()} reserved"
+                else "${Money(state.openMinor).format()} of ${Money(target.amountMinor).format()}",
                 style = MaterialTheme.typography.headlineSmall, color = Ivory.Primary
             )
+            // The line shows progress to the target, or time passed when there is none.
+            val progress = if (target != null) state.openMinor.toFloat() / target.amountMinor.coerceAtLeast(1L)
+            else daysLeft?.let { 1f - it / 30f } ?: 0f
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Ink.Hairline)) {
-                Box(Modifier.fillMaxWidth((state.openMinor.toFloat() / state.targetMinor).coerceIn(0f, 1f)).height(1.dp).background(Gold.Main))
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(1.dp).background(Gold.Main))
             }
-            Body(if (daysLeft == null) "Starts with your next receipt." else "Closes at the target or in $daysLeft days, then a new cycle starts.")
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                listOf(5_000L, 10_000L, 25_000L, 50_000L).forEach { k ->
-                    Link("${k / 1000}K", state.targetMinor == k * 100) {
-                        prefs.edit().putString("target", (k * 100).toString()).apply()
-                        version++
-                    }
+            Body(
+                when {
+                    target != null && daysLeft != null -> "What it takes to ${target.purpose}. Closes when reached, or in $daysLeft days."
+                    target != null -> "What it takes to ${target.purpose}. Starts with your next receipt."
+                    daysLeft != null -> "No purchase needs a set amount now, so this cycle closes in $daysLeft days."
+                    else -> "Starts with your next receipt and runs for 30 days."
                 }
-            }
+            )
 
             // Idle money in M-Pesa earns nothing, so offer to hold the pot where it does.
             val cash = state.research.market.mmf.let { Advisor.best(it, state.floorMinor) }

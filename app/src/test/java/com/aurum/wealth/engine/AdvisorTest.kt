@@ -48,6 +48,15 @@ class AdvisorTest {
         }
     }
 
+    @Test fun targetIsWhatTheNextPurchaseNeeds() {
+        val net = Advisor.nextTarget(100_000L, 900_000L, emptyMap(), emptyList(), market)!!
+        assertEquals(800_000L, net.amountMinor)
+        val mix = listOf(Allocation("shares", "NSE shares", 0.5, 0.13, 0.18), Allocation("tbond", "Treasury bond", 0.25, 0.11, 0.03))
+        assertEquals(1_000_000L, Advisor.nextTarget(0, 0, emptyMap(), mix, market)!!.amountMinor)
+        assertEquals(400_000L, Advisor.nextTarget(0, 0, mapOf("tbond" to 4_900_000L), mix, market)!!.amountMinor)
+        assertNull(Advisor.nextTarget(0, 0, emptyMap(), emptyList(), market))
+    }
+
     @Test fun profileAndRate() {
         assertTrue(Advisor.profile(0, 2) == Profile.Conservative)
         assertTrue(Advisor.profile(2, 1) == Profile.Growth)
